@@ -1,4 +1,7 @@
-import { useMemo } from "react";
+import { InviteFriendButton } from "../components/InviteFriend";
+import { useEffect, useMemo } from "react";
+import { TvIntervalQr, useTvQrToggle } from "./TvIntervalQr";
+import { aoa } from "../audio/aoa";
 import { usePontoon } from "../lib/socket";
 import { PontoonTableView } from "../components/Table";
 import { QR } from "../components/QR";
@@ -9,8 +12,10 @@ import { statusText } from "./PlayApp";
 import { sfx } from "../audio/sfx";
 
 export default function TvApp() {
+  useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
   const { state, room, chat, banter, emojis, send } = usePontoon(hello);
+  const [qrManual, setQrManual] = useTvQrToggle(state?.phase);
 
   if (!state || !room) {
     return (
@@ -36,8 +41,10 @@ export default function TvApp() {
           <Logo size={28} />
           <FreeBadge />
           <AudioControls />
+          <button className={"ibtn tv-qr-toggle" + (qrManual ? " on" : "")} onClick={() => setQrManual(!(qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual))} title="Show / hide big join QR" aria-pressed={qrManual === null ? state.phase === "waiting" || state.phase === "showdown" : qrManual} data-testid="tv-qr-toggle">📱 QR</button>
         </div>
         <PontoonTableView s={state} big banter={banter} emojis={emojis} />
+        <TvIntervalQr url={handUrl} code={room.code} phase={state.phase} game="Acid Pontoon" manual={qrManual} />
         <div className="tv-status" data-testid="tv-status">{statusText(state)}</div>
       </div>
 
@@ -46,6 +53,7 @@ export default function TvApp() {
           <QR url={handUrl} size={220} testId="tv-qr" />
           <div className="tv-code" data-testid="tv-code">{room.code}</div>
           <div className="tv-scan">📱 Scan on your phone for private Pontoon cards!</div>
+          <InviteFriendButton game="Acid Pontoon" getUrl={() => handUrl} />
         </div>
 
         <div className="tv-controls">

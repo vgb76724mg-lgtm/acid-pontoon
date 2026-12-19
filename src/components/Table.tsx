@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import type { BanterItem, PublicSeat, SeatEmoji, TableState } from "../lib/types";
 import { PlayingCard } from "./Card";
+import type { PontoonFx } from "../lib/showdownFx";
 import { Avatar } from "./Avatar";
 import { CrownBear, FeltWatermark, PinUK, PinUS } from "./Decor";
+import { pontoonFx, pontoonCallouts, seatPill, shortLabel } from "../lib/showdownFx";
 
 type Pos = { left: string; top: string };
 // v2 oval layout (Texas Hold'em style, like Perpoker Face): seats are spread round the rim,
@@ -65,7 +67,8 @@ export function PontoonTableView({
   const SEAT_POS = tall ? SEAT_POS_TALL : big ? (smallTv ? SEAT_POS_TV_SMALL : SEAT_POS_TV) : SEAT_POS_WIDE;
   const cw = big ? 58 : tall ? 34 : 44;
   const bankerCw = big ? 52 : tall ? 28 : 42;
-  const winSeats = new Set((s.summary?.winners || []).map((w) => w.seat));
+  const fx = pontoonFx(s);
+  const winSeats = fx.winSeats;
   const bankerQuip = banter[banter.length - 1];
 
   return (
@@ -92,14 +95,8 @@ export function PontoonTableView({
             )}
 
             {s.phase === "showdown" && s.summary && (
-              <div className="banner" data-testid="showdown-banner">
-                {s.summary.winners.length > 0 ? (
-                  <>
-                    🏆 {s.summary.winners.map((w) => w.name + " +" + w.amount.toLocaleString() + " (" + w.label + ")").join(" · ")}
-                  </>
-                ) : (
-                  <>👑 Banker {s.summary.bankerName} takes the round ({s.summary.bankerLabel})</>
-                )}
+              <div className="banner winner-callout" data-testid="showdown-banner">
+                {pontoonCallouts(s, s.youSeat).map((line, j) => <div key={j}>{line}</div>)}
               </div>
             )}
           </div>
@@ -108,7 +105,7 @@ export function PontoonTableView({
 
       {/* Banker anchored at top-centre of the oval (v2) */}
       <div className="banker-anchor" data-testid="banker-anchor">
-        <div className="banker-box" data-testid="banker-area">
+        <div className={"banker-box" + (fx.active && fx.bankerWon ? " winner banker-winner" : "") + (fx.active && !fx.bankerWon ? " banker-lost" : "")} data-testid="banker-area" data-winner={fx.active && fx.bankerWon ? "1" : "0"} data-win-pill={fx.active && fx.bankerWon ? "🏆 WINNER — BANKER " + shortLabel(s.summary?.bankerLabel || "") : undefined}>
           <div className="banker-id">
             <Avatar botKey={s.banker.botKey} name={s.banker.name} seat={99} size={big ? 44 : tall ? 30 : 38} avatar={s.banker.avatar} />
             <div className="banker-meta">
@@ -120,7 +117,7 @@ export function PontoonTableView({
           <div className="banker-cards" data-testid="banker-cards">
             {s.banker.cards.length > 0 ? (
               s.banker.cards.map((c, i) => (
-                <PlayingCard key={i} card={c.card} faceDown={!c.card} w={bankerCw} highlight={!!s.summary?.bankerPontoon} />
+                <PlayingCard key={i} card={c.card} faceDown={!c.card} w={bankerCw} highlight={fx.active ? fx.bankerWon : !!s.summary?.bankerPontoon} dim={fx.active && !fx.bankerWon} />
               ))
             ) : (
               <div className="muted banker-wait">{big ? "Press Start Round to deal" : "Dealing soon…"}</div>
@@ -151,6 +148,7 @@ export function PontoonTableView({
             actingHand={s.actingHandIndex}
             isYou={s.youSeat === idx}
             isWinner={s.phase === "showdown" && winSeats.has(idx)}
+            fx={fx}
             cw={cw}
             big={big}
             tall={tall}
@@ -164,10 +162,11 @@ export function PontoonTableView({
 }
 
 function SeatBox({
-  p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis,
+  p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis, fx,
 }: {
   p: PublicSeat | null; idx: number; pos: { left: string; top: string }; acting: boolean; actingHand: number;
   isYou: boolean; isWinner: boolean; cw: number; big: boolean; tall: boolean; slot: number; emojis: SeatEmoji[];
+  fx: PontoonFx;
 }) {
   if (!p) {
     return (
@@ -192,12 +191,14 @@ function SeatBox({
         (isYou ? " you" : "") +
         (isWinner ? " winner win-glow" : "") +
         (anyBust ? " busted-hand" : "") +
+        (fx.active && !isWinner && p.hands.length > 0 ? " showdown-loser" : "") +
         (p.busted ? " busted" : "")
       }
       style={pos}
       data-testid={"seat-" + idx}
       data-pos={slot}
       data-winner={isWinner ? "1" : "0"}
+      data-win-pill={isWinner ? seatPill(fx, idx) : undefined}
     >
       {emojis.length > 0 && (
         <div className="seat-emojis" data-testid={"seat-emojis-" + idx} aria-live="polite">
@@ -210,7 +211,7 @@ function SeatBox({
       {p.hands.length > 0 && (
         <div className="seat-hands" data-testid={"seat-cards-" + idx}>
           {p.hands.map((h, hi) => (
-            <div key={hi} className={"seat-hand" + (acting && actingHand === hi ? " active-hand" : "")}>
+            <div key={hi} className={"seat-hand" + (acting && actingHand === hi ? " active-hand" : "") + (fx.handWon(idx, hi) ? " winning-hand" : "") + (fx.handLost(idx, hi) ? " losing-hand" : "")} data-win={fx.handWon(idx, hi) ? "1" : undefined}>
               <div className="hole pontoon-hole">
                 {h.cards.map((c, ci) => (
                   <PlayingCard
@@ -218,7 +219,8 @@ function SeatBox({
                     card={c.card}
                     faceDown={!c.card}
                     w={cw}
-                    highlight={isWinner || h.status === "pontoon" || h.status === "five_card"}
+                    highlight={fx.active ? fx.handWon(idx, hi) : h.status === "pontoon" || h.status === "five_card"}
+                    dim={fx.handLost(idx, hi)}
                   />
                 ))}
               </div>

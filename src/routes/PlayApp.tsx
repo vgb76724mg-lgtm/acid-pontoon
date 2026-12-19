@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { aoa } from "../audio/aoa";
 import { usePontoon, savedName, saveName, type Hello } from "../lib/socket";
 import type { TableState } from "../lib/types";
 import { PontoonTableView } from "../components/Table";
@@ -8,6 +9,8 @@ import { FreeBadge, Logo } from "../components/Badge";
 import { EmojiFab } from "../components/EmojiFab";
 import { ProfileBadge, ProfileEditor, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
 import { sfx } from "../audio/sfx";
+import { InviteFriendButton } from "../components/InviteFriend";
+import { pontoonCallouts } from "../lib/showdownFx";
 
 export function statusText(s: TableState): string {
   if (s.phase === "waiting") return "Ready to deal — press Start Round!";
@@ -21,14 +24,13 @@ export function statusText(s: TableState): string {
     return p ? p.name + "'s turn…" : "Players acting…";
   }
   if (s.phase === "showdown" && s.summary) {
-    if (s.summary.banner) return s.summary.banner + " Banker had " + s.summary.bankerLabel;
-    if (s.summary.winners.length > 0) return "Winners: " + s.summary.winners.map((w) => w.name).join(", ");
-    return "Banker wins the round (" + s.summary.bankerLabel + ")";
+    return pontoonCallouts(s, s.youSeat).join(" · ") || "Round over";
   }
   return "";
 }
 
 export default function PlayApp() {
+  useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   const [name, setName] = useState(savedName() || "You");
   const [hello, setHello] = useState<Hello | null>(null);
   const [prof, setProf] = useState<Profile>(loadProfile());
@@ -61,7 +63,7 @@ export default function PlayApp() {
             />
           )}
           <button
-            className="big-btn"
+            className="big-btn aoa-next-pulse"
             data-testid="btn-play-solo"
             onClick={() => {
               const n = name.trim() || "You";
@@ -160,6 +162,7 @@ function SoloTable({ hello }: { hello: Hello }) {
 
       <footer className="dock">
         <div className="dock-info">
+          <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/hand?room=" + room.code} />
           <span data-testid="play-status">{statusText(state)}</span>
           {state.hint && <span className="hint-pill" data-testid="play-hand-total">Your Hand: <b>{state.hint}</b></span>}
         </div>
@@ -170,12 +173,12 @@ function SoloTable({ hello }: { hello: Hello }) {
         ) : (
           <div className="wait-row">
             {(state.phase === "waiting" || state.phase === "showdown") && (
-              <button className="big-btn" data-testid="btn-next-round" onClick={() => send({ t: "start" })}>
+              <button className="big-btn aoa-next-pulse" data-testid="btn-next-round" onClick={() => send({ t: "start" })}>
                 ▶ Deal Next Round
               </button>
             )}
             {me?.busted && (
-              <button className="big-btn" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>
+              <button className="big-btn" data-testid="btn-rebuy" onClick={() => { aoa.playTokenDrop(); send({ t: "rebuy" }); }}>
                 Free Rebuy ({state.startingStack.toLocaleString()} Acid Chips)
               </button>
             )}

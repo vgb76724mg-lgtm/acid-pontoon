@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LegalActions, StakeLimits } from "../lib/types";
 import { sfx } from "../audio/sfx";
+import { aoa } from "../audio/aoa";
 
 /** Staking bar during UK Pontoon blind-1st-card staking phase. */
 export function StakeBar({
@@ -22,6 +23,7 @@ export function StakeBar({
   const go = (amt: number) => {
     sfx.unlock();
     sfx.chips(2);
+    aoa.playCoinClink(2); // brass coin clinks on the chip bet
     send({ t: "stake", amount: amt });
   };
 
@@ -46,7 +48,7 @@ export function StakeBar({
           onChange={(e) => setVal(Number(e.target.value))}
         />
       </div>
-      <div className="act-row">
+      <div className="act-row aoa-next-pulse-soft">
         <button className="act raise stake-go" data-testid="btn-stake" onClick={() => go(val)}>
           🪙 STAKE {val} ACID CHIPS
         </button>
@@ -77,7 +79,7 @@ export function ActionBar({
 
   const act = (action: "twist" | "stick" | "buy" | "split", amount?: number) => {
     sfx.unlock();
-    if (action === "buy" || action === "split") sfx.chips(3);
+    if (action === "buy" || action === "split") { sfx.chips(3); aoa.playCoinClink(3); }
     else if (action === "twist") sfx.deal(1);
     else sfx.knock();
     send({ t: "act", action, ...(amount !== undefined ? { amount } : {}) });
@@ -111,7 +113,7 @@ export function ActionBar({
         </div>
       )}
 
-      <div className="act-row">
+      <div className="act-row aoa-next-pulse-soft">
         <button
           className="act call twist-btn"
           data-testid="btn-twist"

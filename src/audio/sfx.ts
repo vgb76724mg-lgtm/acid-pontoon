@@ -16,6 +16,8 @@ class Sfx {
     if (this.ctx!.state === "suspended") this.ctx!.resume().catch(() => {});
     return this.ctx;
   }
+  /** Shared kit hook: the game's AudioContext (created on demand after a user gesture). */
+  getContext() { return this.ac(); }
   unlock() { this.ac(); if (this.s.musicOn) this.startMusic(); }
   apply() { if (this.master) this.master.gain.value = this.s.volume; if (this.musicGain) this.musicGain.gain.value = this.s.musicOn ? 0.22 : 0; }
   set(p: Partial<Settings>) { this.s = { ...this.s, ...p }; try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* */ } this.apply(); if (this.s.musicOn) this.startMusic(); else this.stopMusic(); this.listeners.forEach((l) => l()); }

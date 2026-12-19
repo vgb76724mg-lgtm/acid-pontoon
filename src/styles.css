@@ -709,3 +709,79 @@ html, body { max-width: 100vw; overflow-x: hidden; }
 @media (max-width:600px){
   .table-wrap.tall .pontoon-center{display:none}
 }
+/* One-tap Invite Friend (native share sheet, clipboard fallback) */
+.invite-friend-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 12px;border-radius:999px;border:2px solid #ffd54f;background:linear-gradient(180deg,#2f7d4f,#1d5a37);color:#fff;font-weight:800;font-size:14px;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0008}
+.invite-friend-btn:active{transform:translateY(1px)}
+.invite-friend-btn.compact{min-height:32px;padding:5px 9px;font-size:12px}
+.invite-friend-fb{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:120;background:#10261a;color:#fff;border:2px solid #ffd54f;border-radius:12px;padding:8px 14px;font-weight:800;font-size:16px;box-shadow:0 4px 14px #000a;pointer-events:none;max-width:92vw;text-align:center;word-break:break-all}
+.invite .invite-friend-btn{min-height:48px;font-size:18px;padding:10px 22px;margin-top:4px}
+
+/* ===== OLL-326 (Gavin 19 Dec 2026): round-end spotlight — winning side + winning hand ===== */
+.seat.winner .plate{animation:none;border-color:#ffd600;background:#3a2c00f0;box-shadow:0 0 0 3px #ffd600,0 0 20px 7px #ffd600cc,0 0 44px 16px #ff980077}
+.seat.winner .avatar{outline:3px solid #ffd600;outline-offset:1px;filter:drop-shadow(0 0 10px #ffea00)}
+.seat.winner{z-index:6}
+.seat.winner::before{content:attr(data-win-pill);animation:none;opacity:1;background:linear-gradient(180deg,#fff176,#ffd600);color:#1a1200;border:2px solid #1a1200;box-shadow:0 0 0 2px #fff6c2,0 0 14px #ffd600,0 2px 4px #000a;font-size:11px;letter-spacing:.4px;padding:2px 8px;white-space:nowrap}
+.table-wrap.big .seat.winner::before{font-size:16px;padding:3px 12px}
+/* Banker side wins */
+.banker-anchor .banker-box{position:relative}
+.banker-box.banker-winner{border-color:#ffd600 !important;background:#3a2c00f0 !important;box-shadow:0 0 0 3px #ffd600,0 0 22px 8px #ffd600cc,0 0 46px 16px #ff980077 !important}
+.banker-box.banker-winner::after{content:attr(data-win-pill);position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#fff176,#ffd600);color:#1a1200;font-weight:900;font-size:11px;letter-spacing:.4px;padding:2px 9px;border-radius:999px;border:2px solid #1a1200;box-shadow:0 0 0 2px #fff6c2,0 0 14px #ffd600;white-space:nowrap;z-index:8}
+.table-wrap.big .banker-box.banker-winner::after{font-size:16px;padding:3px 12px}
+.banker-box.banker-lost{opacity:.75}
+.hand-banker.banker-winner{border:2px solid #ffd600;border-radius:12px;box-shadow:0 0 0 2px #ffd600,0 0 18px 5px #ffd600aa;background:#3a2c00cc}
+.hand-banker.banker-lost{opacity:.75}
+/* Winning hand cards: bright gold glow + subtle upward lift */
+.pcard.hl{transform:translateY(-4px);position:relative;z-index:3;animation:winnerCardStrong .7s ease-in-out infinite alternate}
+@keyframes winnerCardStrong{from{filter:drop-shadow(0 0 3px #ffd600) drop-shadow(0 0 6px #ffea00)}to{filter:drop-shadow(0 0 9px #ffea00) drop-shadow(0 0 18px #ffd600) drop-shadow(0 0 26px #ffb300cc)}}
+.fan-face .pcard.hl,.fan.win-glow .fan-face .pcard{transform:translateY(-4px)}
+/* Losing / busted hands gently dimmed */
+.pcard.dim{opacity:.42;filter:drop-shadow(0 3px 4px #0008) grayscale(.35) brightness(.85);transition:opacity .4s, filter .4s}
+.seat.showdown-loser:not(.busted) .plate{opacity:.72}
+.fan.losing-hand{opacity:.6}
+/* Bold winning callout */
+.banner.winner-callout{background:#120d00f2;color:#ffe566;border:3px solid #ffd600;font-weight:900;box-shadow:0 0 0 2px #000,0 0 24px 6px #ffd60099;text-shadow:0 1px 0 #000;z-index:5}
+.hand-result{background:#120d00f2;color:#ffe566;border:3px solid #ffd600;font-weight:900}
+.hand-result.you-won{background:#2a2000f2;color:#fff176}
+
+/* OLL-326b: keep WINNER pills clear of the STICK tag (hero) and the banker quip */
+.table-wrap.tall .seat.winner[data-pos="0"]::before{bottom:auto;top:calc(100% + 2px)}
+.table-wrap.tall .seat.winner[data-pos="0"]{margin-bottom:0}
+@media (max-width:600px){.table-wrap.tall .banker-box.banker-winner::after{top:auto;bottom:calc(100% + 3px)}}
+
+/* OLL-326c: banker WINNER pill sits just under the banker box on phones (above overlapped the top bar) */
+@media (max-width:600px){.table-wrap.tall .banker-box.banker-winner::after{top:calc(100% + 2px);bottom:auto;z-index:9}}
+
+/* OLL-326d: hero WINNER pill sits on the plate's top-right corner, clear of STICK tag, cards and dock */
+.table-wrap.tall .seat.winner[data-pos="0"]::before{top:-14px;bottom:auto;left:auto;right:-6px;transform:none}
+.table-wrap:not(.tall) .seat.winner[data-pos="0"]::before{bottom:auto;top:-16px}
+
+/* OLL-326e: hero WINNER pill to the right of your plate (cards sit above the plate on phones) */
+.table-wrap.tall .seat.winner[data-pos="0"]::before{top:auto;bottom:2px;left:calc(100% + 4px);right:auto;transform:none}
+
+/* OLL-326f: hero WINNER pill to the LEFT of your plate (emoji button sits on the right) */
+.table-wrap.tall .seat.winner[data-pos="0"]::before{left:auto;right:calc(100% + 4px)}
+
+/* Once-per-phone first-time prompt on the Invite Friend button */
+.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:auto;cursor:pointer;opacity:0;transition:opacity .35s ease;font-family:inherit}
+.invite-hint.show{opacity:1}
+.invite-hint::before{content:"";position:absolute;left:var(--arrow-x,50%);width:12px;height:12px;background:#fff6d6;border-left:2px solid #1b1206;border-top:2px solid #1b1206;transform:translateX(-50%) rotate(45deg)}
+.invite-hint[data-place="below"]::before{top:-8px}
+.invite-hint[data-place="above"]::before{bottom:-8px;transform:translateX(-50%) rotate(225deg)}
+@media (prefers-reduced-motion:reduce){.invite-hint{transition:none}}
+
+
+/* OLL-330 thumb reach + next-step pulse (JS47): only on the button the game is waiting on */
+@keyframes aoaNextPulse {
+  0%, 100% { box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 0 0 rgba(255, 214, 90, 0); filter: brightness(1); }
+  50% { box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 0 6px rgba(255, 214, 90, .42), 0 0 28px 8px rgba(255, 170, 60, .40); filter: brightness(1.08); }
+}
+@keyframes aoaNextPulseSoft {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 90, 0); }
+  50% { box-shadow: 0 0 0 3px rgba(255, 214, 90, .38), 0 0 18px 4px rgba(255, 214, 90, .28); }
+}
+.aoa-next-pulse { animation: aoaNextPulse 1.8s ease-in-out infinite; }
+.aoa-next-pulse-soft { border-radius: 16px; animation: aoaNextPulseSoft 2s ease-in-out infinite; }
+.big-btn:disabled.aoa-next-pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .aoa-next-pulse, .aoa-next-pulse-soft { animation: none; outline: 3px solid #ffd65a; outline-offset: 2px; }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { aoa } from "../audio/aoa";
 import { usePontoon, savedName, saveName, type Hello } from "../lib/socket";
 import { PlayingCard } from "../components/Card";
 import { ActionBar, StakeBar } from "../components/ActionBar";
@@ -9,8 +10,10 @@ import { sfx } from "../audio/sfx";
 import { statusText } from "./PlayApp";
 import { EmojiFab } from "../components/EmojiFab";
 import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
+import { pontoonFx, shortLabel } from "../lib/showdownFx";
 
 export default function HandApp() {
+  useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   const params = new URLSearchParams(location.search);
   const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const urlName = (params.get("name") || "").trim().slice(0, 14);
@@ -55,7 +58,7 @@ export default function HandApp() {
           />
         )}
         <button
-          className="big-btn"
+          className={"big-btn" + (code.length === 4 ? " aoa-next-pulse" : "")}
           data-testid="btn-sit-down"
           disabled={code.length !== 4}
           onClick={() => {
@@ -137,6 +140,10 @@ function Hand({ hello }: { hello: Hello }) {
   const myTurn = !!state.legal || !!state.stakeLimits;
   const youWon = state.phase === "showdown" && !!state.summary?.winners.some((w) => w.seat === state.youSeat);
   const myOutcome = state.phase === "showdown" ? state.summary?.outcomes.find((o) => o.seat === state.youSeat) : null;
+  const pfx = pontoonFx(state); // round-end spotlight
+  const curIdx = me && curHand ? me.hands.indexOf(curHand) : 0;
+  const bankerBeatMe = !!me?.isBanker ? pfx.bankerWon : pfx.handLost(state.youSeat, curIdx);
+  const myHandWon = pfx.handWon(state.youSeat, curIdx);
 
   const release = () => {
     if (!start.current) return;
@@ -178,11 +185,11 @@ function Hand({ hello }: { hello: Hello }) {
       <FreeBadge compact />
 
       {/* Compact Banker strip */}
-      <div className="hand-banker" data-testid="hand-banker">
+      <div className={"hand-banker" + (bankerBeatMe ? " banker-winner" : "") + (pfx.active && !pfx.bankerWon ? " banker-lost" : "")} data-testid="hand-banker">
         <span className="muted">👑 {state.banker.name}:</span>
         <div className="hand-banker-cards">
           {state.banker.cards.map((c, i) => (
-            <PlayingCard key={i} card={c.card} faceDown={!c.card} w={36} />
+            <PlayingCard key={i} card={c.card} faceDown={!c.card} w={36} highlight={pfx.active && pfx.bankerWon} dim={pfx.active && !pfx.bankerWon} />
           ))}
         </div>
         {state.banker.evalLabel && <span className="total-pill small">{state.banker.evalLabel}</span>}
@@ -202,9 +209,11 @@ function Hand({ hello }: { hello: Hello }) {
       {state.phase === "showdown" && state.summary && (
         <div className={"hand-result" + (youWon ? " you-won win-glow" : "")} data-testid="hand-result">
           {youWon
-            ? "🏆 YOU WIN +" + (myOutcome?.net || 0).toLocaleString() + " Acid Chips!"
-            : myOutcome
-              ? (myOutcome.outcome === "tie_loss" ? "👑 Banker wins tie · " : "Banker wins · ") + state.summary.bankerLabel
+            ? (myOutcome?.outcome === "pontoon_win" ? "🏆 PONTOON!" : myOutcome?.outcome === "five_card_win" ? "🏆 FIVE-CARD TRICK!" : "🏆 WINNER — " + shortLabel(myOutcome?.label || "")) + " · You win +" + (myOutcome?.net || 0).toLocaleString() + " Acid Chips!"
+            : me?.isBanker
+              ? (pfx.bankerWon ? "🏆 BANKER WINS — " : "Banker lost — ") + shortLabel(state.summary.bankerLabel)
+              : myOutcome
+              ? "🏆 BANKER WINS — " + shortLabel(state.summary.bankerLabel) + (myOutcome.outcome === "tie_loss" ? " (tie)" : myOutcome.outcome === "bust" ? " · you bust" : "")
               : "Round over"}
         </div>
       )}
@@ -215,7 +224,7 @@ function Hand({ hello }: { hello: Hello }) {
           <span className="muted">Face-up cards:</span>
           <div className="faceup-row">
             {faceUpCards.map((c, i) => (
-              <PlayingCard key={i} card={c.card} w={56} highlight={youWon || curHand?.status === "pontoon" || curHand?.status === "five_card"} />
+              <PlayingCard key={i} card={c.card} w={56} highlight={pfx.active ? myHandWon : curHand?.status === "pontoon" || curHand?.status === "five_card"} dim={pfx.handLost(state.youSeat, curIdx)} />
             ))}
           </div>
         </div>
@@ -236,7 +245,7 @@ function Hand({ hello }: { hello: Hello }) {
           onContextMenu={(e) => e.preventDefault()}
         >
           {hasPeekCards ? (
-            <div className={"fan pontoon-fan" + (youWon ? " win-glow" : "")} style={{ ["--peel" as any]: peel }}>
+            <div className={"fan pontoon-fan" + (myHandWon ? " win-glow" : "") + (pfx.handLost(state.youSeat, curIdx) ? " losing-hand" : "")} style={{ ["--peel" as any]: peel }}>
               {privateCards.slice(0, 4).map((c, i) => (
                 <div key={i} className={"fan-card fc" + Math.min(i, 3)}>
                   <div className="fan-shadow" />
@@ -304,7 +313,7 @@ function Hand({ hello }: { hello: Hello }) {
           <div className="hand-wait">
             <div className="status" data-testid="hand-status">{statusText(state)}</div>
             {me?.busted && (
-              <button className="big-btn" data-testid="btn-rebuy" onClick={() => send({ t: "rebuy" })}>
+              <button className="big-btn" data-testid="btn-rebuy" onClick={() => { aoa.playTokenDrop(); send({ t: "rebuy" }); }}>
                 Free Rebuy ({state.startingStack.toLocaleString()} Acid Chips)
               </button>
             )}

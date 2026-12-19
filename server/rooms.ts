@@ -45,7 +45,7 @@ export const AVATAR_MAX_CHARS = 60 * 1024;
 export function validAvatar(a: unknown): a is string {
   if (typeof a !== "string") return false;
   if (a === "") return true;
-  if (/^char:(oldbo|kim|macron|prichard|karen|tinfoil)$/.test(a)) return true;
+  if (/^char:(oldbo|kim|macron|prichard|karen|tinfoil|alice|tiggy_kid)$/.test(a)) return true;
   if (a.startsWith("emoji:")) {
     const e = a.slice(6);
     return e.length > 0 && e.length <= 8 && !/[<>"'\s\w]/.test(e);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BanterItem, ChatItem, RoomInfo, SeatEmoji, TableState } from "./types";
 import { sfx } from "../audio/sfx";
+import { aoa } from "../audio/aoa";
 
 export type Hello =
   | { mode: "solo"; name: string }
@@ -105,6 +106,7 @@ export function usePontoon(hello: Hello | null) {
 
 function diffSounds(a: TableState | null, b: TableState) {
   if (!a || a.roundNo !== b.roundNo) {
+    if (!a || b.phase === "staking") aoa.playTokenDrop(); // brass token drop on sit / join / new hand
     if (b.phase === "staking") sfx.deal(Math.min(6, b.seats.filter(Boolean).length) + 1);
     return;
   }
@@ -112,8 +114,8 @@ function diffSounds(a: TableState | null, b: TableState) {
     sfx.deal(Math.min(6, b.seats.filter(Boolean).length) + 1);
   }
   if (b.phase === "showdown" && a.phase !== "showdown") {
-    if (b.summary?.banner === "PONTOON!" || b.summary?.banner === "FIVE CARD TRICK!") sfx.fanfare();
-    else if (b.summary?.winners.length) sfx.win();
+    if (b.summary?.banner === "PONTOON!" || b.summary?.banner === "FIVE CARD TRICK!") { sfx.fanfare(); aoa.playCoinCascade(true); }
+    else if (b.summary?.winners.length) { sfx.win(); aoa.playCoinClink(3); }
     else sfx.bust();
   }
   if ((b.legal && !a.legal) || (b.stakeLimits && !a.stakeLimits)) sfx.yourTurn();

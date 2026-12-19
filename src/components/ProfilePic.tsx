@@ -3,7 +3,7 @@ import { PORTRAITS } from "./Avatar";
 
 export type Profile = { kind: "photo"; data: string } | { kind: "char"; key: string } | { kind: "emoji"; emoji: string } | { kind: "initials" };
 const KEY = "ap_profile_v1";
-export const PROFILE_CHARS: [string, string][] = [["oldbo", "Old Bo"], ["kim", "Kim"], ["macron", "Macron"], ["prichard", "Prichard"], ["karen", "Karen"], ["tinfoil", "Tinfoil Guy"]];
+export const PROFILE_CHARS: [string, string][] = [["oldbo", "Old Bo"], ["kim", "Kim"], ["macron", "Macron"], ["prichard", "Prichard"], ["karen", "Karen"], ["tinfoil", "Tinfoil Guy"], ["alice", "Alice"], ["tiggy_kid", "Tiggy Kid"]];
 export const PROFILE_EMOJIS = ["😎", "🤠", "🥳", "🐶", "🍀", "⭐", "🎯", "🦊"];
 
 export function loadProfile(): Profile { try { const p = JSON.parse(localStorage.getItem(KEY) || "null"); if (p && p.kind) return p; } catch { /* */ } return { kind: "initials" }; }

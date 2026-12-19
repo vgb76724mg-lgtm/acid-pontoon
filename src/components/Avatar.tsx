@@ -3,7 +3,7 @@ import { BOT_STYLE, HUMAN_COLORS } from "../lib/bots";
 
 // v1.1: real Perp Boy caricature head crops in public/avatars/<botKey>.png, shown inside a circular gold-rimmed medallion.
 // If a portrait file isn't on disk, the emoji/initial badge is shown instead.
-export const PORTRAITS: Record<string, string> = { oldbo: "/avatars/oldbo.png", kim: "/avatars/kim.png", prichard: "/avatars/prichard.png", macron: "/avatars/macron.png", karen: "/avatars/karen.png", tinfoil: "/avatars/tinfoil.png" };
+export const PORTRAITS: Record<string, string> = { oldbo: "/avatars/oldbo.png", kim: "/avatars/kim.png", prichard: "/avatars/prichard.png", macron: "/avatars/macron.png", karen: "/avatars/karen.png", tinfoil: "/avatars/tinfoil.png", alice: "/avatars/alice.png", tiggy_kid: "/avatars/tiggy_kid.png" };
 
 export function Avatar({ botKey, name, seat, size = 52, active = false, avatar }: { botKey?: string; name: string; seat: number; size?: number; active?: boolean; avatar?: string }) {
   // v1.3 player profile pics (humans only)
