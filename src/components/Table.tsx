@@ -23,10 +23,10 @@ const SEAT_POS_WIDE: Pos[] = [
 // full height of the stage; each side seat's cards sit beside its plate on the felt side.
 const SEAT_POS_TALL: Pos[] = [
   { left: "50%", top: "99%" },
-  { left: "0%", top: "75%" },
-  { left: "0%", top: "45%" },
-  { left: "100%", top: "33%" },
-  { left: "100%", top: "59%" },
+  { left: "0%", top: "72%" },
+  { left: "0%", top: "38%" },
+  { left: "100%", top: "32%" },
+  { left: "100%", top: "63%" },
   { left: "100%", top: "85%" },
 ];
 // Smaller TVs / tablets (e.g. 1024x768): the right-hand column is nudged apart so the
