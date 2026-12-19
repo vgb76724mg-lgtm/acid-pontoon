@@ -95,11 +95,17 @@ function Hand({ hello }: { hello: Hello }) {
   }, [seated, send]);
 
   const [locked, setLocked] = useState(false);
+  // OLL-351: local "Go Blind" — keeps MY cards face-down on this phone (no server change); resets at showdown / bust / new round.
+  const [goBlind, setGoBlind] = useState(false);
+  const gbPhase = state?.phase; const gbRound = state?.roundNo;
+  const gbMeH = state && state.youSeat >= 0 ? state.seats[state.youSeat] : null;
+  const gbAllBust = !!gbMeH && gbMeH.hands.length > 0 && gbMeH.hands.every((h) => h.status === "bust");
+  useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting" || gbAllBust) setGoBlind(false); }, [gbPhase, gbRound, gbAllBust]);
   const [holding, setHolding] = useState(false);
   const [lift, setLift] = useState(0);
   const [hint, setHint] = useState(false);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
-  const revealed = locked || holding;
+  const revealed = (locked || holding) && !goBlind;
 
   const me = state && state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const activeHandIdx = state && me ? (state.actingSeat === state.youSeat ? state.actingHandIndex : 0) : 0;
@@ -168,13 +174,15 @@ function Hand({ hello }: { hello: Hello }) {
   };
 
   const peel = locked ? 1 : holding ? lift : 0;
-  const allRevealed = revealed || state.phase === "showdown" || (curHand && !hasPeekCards);
+  const localBlind = goBlind && !!curHand && curHand.cards.length > 0 && state.phase !== "showdown";
+  const allRevealed = !localBlind && (revealed || state.phase === "showdown" || (curHand && !hasPeekCards));
 
   return (
     <div className={"hand" + (myTurn ? " my-turn" : "")} data-testid="hand-screen">
       <div className="hand-head">
         <Logo size={15} />
         <span className="code-chip">Room {room.code}</span>
+        {localBlind && <span className="hand-blind-pill" data-testid="blind-corner">🙈 BLIND</span>}
         {state.youSeat >= 0 && (
           <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}>
             <ProfileBadge profile={prof} name={me?.name || ""} size={26} />
@@ -224,7 +232,7 @@ function Hand({ hello }: { hello: Hello }) {
           <span className="muted">Face-up cards:</span>
           <div className="faceup-row">
             {faceUpCards.map((c, i) => (
-              <PlayingCard key={i} card={c.card} w={56} highlight={pfx.active ? myHandWon : curHand?.status === "pontoon" || curHand?.status === "five_card"} dim={pfx.handLost(state.youSeat, curIdx)} />
+              <PlayingCard key={i} card={c.card} faceDown={localBlind} w={56} highlight={pfx.active ? myHandWon : curHand?.status === "pontoon" || curHand?.status === "five_card"} dim={pfx.handLost(state.youSeat, curIdx)} />
             ))}
           </div>
         </div>
@@ -237,7 +245,7 @@ function Hand({ hello }: { hello: Hello }) {
           data-testid="hole-cards"
           data-revealed={revealed ? "1" : "0"}
           data-locked={locked ? "1" : "0"}
-          onPointerDown={onDown}
+          onPointerDown={localBlind ? () => setGoBlind(false) : onDown}
           onPointerMove={onMove}
           onPointerUp={release}
           onPointerCancel={release}
@@ -287,7 +295,7 @@ function Hand({ hello }: { hello: Hello }) {
           >
             {locked ? "🔒 Locked Open" : "🔓 Lock Open"}
           </button>
-          <div className="peek-caption">{revealed ? "Release to hide" : "Hold or slide up to peek"}</div>
+          <div className="peek-caption">{localBlind ? "🙈 Playing Blind — tap 👀 Peek or your cards" : revealed ? "Release to hide" : "Hold or slide up to peek"}</div>
           {me && me.hands.length > 1 && (
             <div className="split-ind">Hand {activeHandIdx + 1} of {me.hands.length}</div>
           )}
@@ -298,7 +306,7 @@ function Hand({ hello }: { hello: Hello }) {
       <div className="hand-info">
         <span>Acid Chips <b data-testid="my-stack">{me ? me.stack.toLocaleString() : "—"}</b></span>
         <span className="hint" data-testid="hand-hint">
-          {allRevealed && curHand?.evalLabel ? curHand.evalLabel : curHand ? "Hand hidden" : ""}
+          {localBlind ? "🙈 Playing Blind" : allRevealed && curHand?.evalLabel ? curHand.evalLabel : curHand ? "Hand hidden" : ""}
         </span>
         {curHand && curHand.stake > 0 && <span>Stake: <b data-testid="my-stake">{curHand.stake}</b></span>}
       </div>
@@ -322,7 +330,7 @@ function Hand({ hello }: { hello: Hello }) {
         )}
       </div>
 
-      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+      <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
       {editProf && <ProfileEditor value={prof} name={me?.name || ""} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}
     </div>

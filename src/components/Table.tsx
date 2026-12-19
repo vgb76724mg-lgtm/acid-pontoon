@@ -48,11 +48,15 @@ export function PontoonTableView({
   big = false,
   banter = [],
   emojis = {},
+  heroBlind = false,
+  onHeroUnblind,
 }: {
   s: TableState;
   big?: boolean;
   banter?: BanterItem[];
   emojis?: Record<number, SeatEmoji[]>;
+  heroBlind?: boolean;
+  onHeroUnblind?: () => void;
 }) {
   const rot = s.youSeat >= 0 ? s.youSeat : 0;
   const [vw, setVw] = useState(typeof window !== "undefined" ? window.innerWidth : 1280);
@@ -154,6 +158,8 @@ export function PontoonTableView({
             tall={tall}
             slot={(idx - rot + 6) % 6}
             emojis={seatEmojis}
+            localBlind={heroBlind && s.youSeat === idx && s.phase !== "showdown"}
+            onUnblind={onHeroUnblind}
           />
         );
       })}
@@ -162,8 +168,9 @@ export function PontoonTableView({
 }
 
 function SeatBox({
-  p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis, fx,
+  p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis, fx, localBlind = false, onUnblind,
 }: {
+  localBlind?: boolean; onUnblind?: () => void;
   p: PublicSeat | null; idx: number; pos: { left: string; top: string }; acting: boolean; actingHand: number;
   isYou: boolean; isWinner: boolean; cw: number; big: boolean; tall: boolean; slot: number; emojis: SeatEmoji[];
   fx: PontoonFx;
@@ -197,6 +204,9 @@ function SeatBox({
       style={pos}
       data-testid={"seat-" + idx}
       data-pos={slot}
+      data-local-blind={isYou ? (localBlind ? "1" : "0") : undefined}
+      onClick={localBlind && onUnblind ? onUnblind : undefined}
+      title={localBlind ? "Tap to peek at your cards" : undefined}
       data-winner={isWinner ? "1" : "0"}
       data-win-pill={isWinner ? seatPill(fx, idx) : undefined}
     >
@@ -217,7 +227,7 @@ function SeatBox({
                   <PlayingCard
                     key={ci}
                     card={c.card}
-                    faceDown={!c.card}
+                    faceDown={!c.card || localBlind}
                     w={cw}
                     highlight={fx.active ? fx.handWon(idx, hi) : h.status === "pontoon" || h.status === "five_card"}
                     dim={fx.handLost(idx, hi)}
@@ -225,8 +235,8 @@ function SeatBox({
                 ))}
               </div>
               {h.evalLabel && (
-                <span className={"hand-mini-total" + (h.status === "bust" ? " bust" : h.status === "pontoon" || h.status === "five_card" ? " gold" : "")}>
-                  {h.evalLabel}
+                <span className={"hand-mini-total" + (localBlind ? "" : h.status === "bust" ? " bust" : h.status === "pontoon" || h.status === "five_card" ? " gold" : "")}>
+                  {localBlind ? "?" : h.evalLabel}
                 </span>
               )}
             </div>

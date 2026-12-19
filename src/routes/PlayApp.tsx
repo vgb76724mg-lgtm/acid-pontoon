@@ -91,6 +91,12 @@ function SoloTable({ hello }: { hello: Hello }) {
   const [prof, setProf] = useState<Profile>(loadProfile());
   const [editProf, setEditProf] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  // OLL-351: local "Go Blind" — hides MY cards on this screen only (no server change); resets at showdown / bust / new round.
+  const [goBlind, setGoBlind] = useState(false);
+  const gbPhase = state?.phase; const gbRound = state?.roundNo;
+  const gbMe = state && state.youSeat >= 0 ? state.seats[state.youSeat] : null;
+  const gbAllBust = !!gbMe && gbMe.hands.length > 0 && gbMe.hands.every((h) => h.status === "bust");
+  useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting" || gbAllBust) setGoBlind(false); }, [gbPhase, gbRound, gbAllBust]);
 
   const seated = !!state && state.youSeat >= 0;
   useEffect(() => {
@@ -114,6 +120,7 @@ function SoloTable({ hello }: { hello: Hello }) {
   }
 
   const me = state.youSeat >= 0 ? state.seats[state.youSeat] : null;
+  const localBlind = goBlind && !!me && me.hands.some((h) => h.cards.length > 0) && state.phase !== "showdown";
 
   return (
     <div className="app" data-testid="play-screen">
@@ -155,16 +162,17 @@ function SoloTable({ hello }: { hello: Hello }) {
       )}
 
       <main className="stage">
-        <PontoonTableView s={state} banter={banter} emojis={emojis} />
+        <PontoonTableView s={state} banter={banter} emojis={emojis} heroBlind={localBlind} onHeroUnblind={() => setGoBlind(false)} />
         {/* emoji button lives inside the stage so it always floats above the bottom control dock */}
-        <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+        <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
       <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/hand?room=" + room.code} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />
+        {localBlind && <div className="blind-corner-pill" data-testid="blind-corner">🙈 BLIND</div>}
       </main>
 
       <footer className="dock">
         <div className="dock-info">
           <span data-testid="play-status">{statusText(state)}</span>
-          {state.hint && <span className="hint-pill" data-testid="play-hand-total">Your Hand: <b>{state.hint}</b></span>}
+          {state.hint && (localBlind ? <span className="hint-pill" data-testid="play-hand-total">🙈 <b>Playing Blind</b></span> : <span className="hint-pill" data-testid="play-hand-total">Your Hand: <b>{state.hint}</b></span>)}
         </div>
         {state.stakeLimits ? (
           <StakeBar limits={state.stakeLimits} send={send} />

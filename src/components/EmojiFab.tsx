@@ -4,7 +4,7 @@ import { sfx } from "../audio/sfx";
 export const REACTIONS = ["😂", "😮", "👀", "🔥", "😎", "🙈", "👍", "💸"];
 
 /** v1.3: one small floating 😊 button; tap = instant chat-style reaction pill; tap an emoji = send + auto-close. */
-export function EmojiFab({ send, enabled = true, inline = false }: { send: (m: Record<string, unknown>) => void; enabled?: boolean; inline?: boolean }) {
+export function EmojiFab({ send, enabled = true, inline = false, blindPill = null }: { send: (m: Record<string, unknown>) => void; enabled?: boolean; inline?: boolean; blindPill?: { on: boolean; onToggle: () => void } | null }) {
   const [open, setOpen] = useState(false);
   const last = useRef(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -28,6 +28,7 @@ export function EmojiFab({ send, enabled = true, inline = false }: { send: (m: R
           ))}
         </div>
       )}
+      {blindPill && <button className={"go-blind-pill" + (blindPill.on ? " on" : "")} data-testid="btn-go-blind" aria-pressed={blindPill.on} title={blindPill.on ? "Peek at your cards" : "Play blind — hide your cards"} onClick={() => { sfx.unlock(); blindPill.onToggle(); }}>{blindPill.on ? "👀 Peek" : "🙈 Go Blind"}</button>}
       <button className={"emoji-fab" + (open ? " open" : "")} data-testid="emoji-fab" aria-label="Send an emoji reaction" aria-expanded={open}
         onClick={() => { sfx.unlock(); setOpen((o) => !o); }}>😊</button>
     </div>
