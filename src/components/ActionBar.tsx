@@ -31,22 +31,15 @@ export function StakeBar({
     <div className={"actbar stakebar" + (big ? " big" : "")} data-testid="stake-bar">
       <div className="buy-row">
         <span className="buy-label">Stake on 1st card:</span>
-        <div className="quick-row">
+        <div className="quick-row stake-step-row">
+          <button className="qbtn step-btn" data-testid="stake-minus" aria-label="Decrease stake by 25" disabled={val <= limits.minStake} onClick={() => setVal((v) => Math.max(limits.minStake, v - 25))}>−</button>
           {presets.map((p) => (
             <button key={p} className={"qbtn" + (val === p ? " on" : "")} data-testid={"stake-preset-" + p} onClick={() => setVal(p)}>
               {p}
             </button>
           ))}
+          <button className="qbtn step-btn" data-testid="stake-plus" aria-label="Increase stake by 25" disabled={val >= limits.maxStake} onClick={() => setVal((v) => Math.min(limits.maxStake, v + 25))}>+</button>
         </div>
-        <input
-          type="range"
-          min={limits.minStake}
-          max={limits.maxStake}
-          step={Math.min(25, Math.max(1, limits.maxStake - limits.minStake))}
-          value={val}
-          data-testid="stake-slider"
-          onChange={(e) => setVal(Number(e.target.value))}
-        />
       </div>
       <div className="act-row">
         <button className="act raise stake-go stake-start-pulse" data-testid="btn-stake" onClick={() => go(val)}>
