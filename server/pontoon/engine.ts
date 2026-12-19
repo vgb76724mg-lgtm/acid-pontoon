@@ -248,6 +248,7 @@ export class PontoonTable {
   roundNo = 0;
   phase: Phase = "waiting";
   deck: string[] = [];
+  private lastRoundCards: Set<string> = new Set();
 
   // Banker state (-1 = fixed house character Old Bo)
   houseBanker = {
@@ -276,9 +277,22 @@ export class PontoonTable {
     this.fixedDeck = [...cardsTopFirst].reverse();
   }
 
+  private makeFreshDeckAvoidingLastRound(): string[] {
+    const fresh = makeDeck(this.rng);
+    if (this.lastRoundCards.size === 0) return fresh;
+    // deck.pop() draws from the END of the array: put lastRoundCards at the start (bottom) and unseen cards at the end (top)
+    const bottom: string[] = [];
+    const top: string[] = [];
+    for (const c of fresh) {
+      if (this.lastRoundCards.has(c)) bottom.push(c);
+      else top.push(c);
+    }
+    return [...bottom, ...top];
+  }
+
   private drawCard(): string {
     if (this.deck.length === 0) {
-      this.deck = makeDeck(this.rng);
+      this.deck = this.makeFreshDeckAvoidingLastRound();
     }
     return this.deck.pop()!;
   }
@@ -334,6 +348,7 @@ export class PontoonTable {
     this.nextBankerSeat = -1;
     this.bankerCards = [];
     this.deck = [];
+    this.lastRoundCards.clear();
     this.phase = "waiting";
     this.actingSeat = -1;
     this.actingHandIndex = 0;
@@ -411,11 +426,19 @@ export class PontoonTable {
     this.summary = null;
     this.actingSeat = -1;
     this.actingHandIndex = 0;
+    const prevCards = new Set<string>();
+    for (const c of this.bankerCards) prevCards.add(c.card);
+    for (const p of this.seats) {
+      if (!p) continue;
+      for (const h of p.hands) for (const c of h.cards) prevCards.add(c.card);
+    }
+    if (prevCards.size > 0) this.lastRoundCards = prevCards;
+
     if (this.fixedDeck) {
       this.deck = this.fixedDeck;
       this.fixedDeck = null;
-    } else if (this.deck.length < 18 || hadPontoonLastRound) {
-      this.deck = makeDeck(this.rng);
+    } else if (this.deck.length < 14 || hadPontoonLastRound) {
+      this.deck = this.makeFreshDeckAvoidingLastRound();
     }
 
     // Reset seats and deal 1st card face down to each active punter
