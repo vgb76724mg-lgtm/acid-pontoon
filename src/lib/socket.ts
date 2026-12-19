@@ -29,6 +29,7 @@ export function usePontoon(hello: Hello | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const prevRef = useRef<TableState | null>(null);
   const fatalRef = useRef(false);
+  const lastRx = useRef(Date.now());
 
   useEffect(() => {
     if (!hello) return;
@@ -46,17 +47,23 @@ export function usePontoon(hello: Hello | null) {
       const ws = new WebSocket(proto + "//" + location.host + "/ws/pontoon");
       wsRef.current = ws;
       ws.onopen = () => {
+        lastRx.current = Date.now();
         setConnected(true);
         ws.send(JSON.stringify({ t: "hello", ...hello }));
       };
       ws.onmessage = (ev) => {
+        lastRx.current = Date.now();
         let m: any;
         try { m = JSON.parse(ev.data); } catch { return; }
-        if (m.t === "state") {
-          diffSounds(prevRef.current, m.state);
+        if (m.t === "pong") {
+          /* keepalive reply */
+        } else if (m.t === "state") {
+          // Apply the table state FIRST so a sound glitch can never freeze the game on screen.
+          const before = prevRef.current;
           prevRef.current = m.state;
           setState(m.state);
           setRoom(m.room);
+          try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
         } else if (m.t === "chat") {
           setChat((c) => [...c.slice(-40), { from: m.from, text: m.text, at: m.at }]);
         } else if (m.t === "banter") {
@@ -88,9 +95,28 @@ export function usePontoon(hello: Hello | null) {
     };
 
     connect();
+    // Keepalive: ping every 5s; if nothing arrives for 14s the link is dead -> close so onclose reconnects.
+    const beat = window.setInterval(() => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== 1) return;
+      if (Date.now() - lastRx.current > 14000) { try { ws.close(); } catch { /* ignore */ } return; }
+      try { ws.send(JSON.stringify({ t: "ping" })); } catch { /* ignore */ }
+    }, 5000);
+    const wake = () => {
+      if (document.visibilityState !== "visible") return;
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== 1) return;
+      if (Date.now() - lastRx.current > 8000) { try { ws.close(); } catch { /* ignore */ } }
+      else { try { ws.send(JSON.stringify({ t: "ping" })); } catch { /* ignore */ } }
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
     return () => {
       closed = true;
       clearTimeout(retry);
+      clearInterval(beat);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
       wsRef.current?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,19 +130,88 @@ export function usePontoon(hello: Hello | null) {
   return { state, room, chat, banter, emojis, error, fatal, connected, send };
 }
 
+const winStreaks = new Map<string, number>();
+
+function showHotStreak(name: string, count: number) {
+  if (typeof document === "undefined") return;
+  let el = document.getElementById("aoa-hot-streak");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "aoa-hot-streak";
+    el.setAttribute("data-testid", "hot-streak-badge");
+    el.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:10080;background:linear-gradient(135deg,#ff7a18,#ffd54f);color:#1a1004;font:800 14px/1.1 system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.45);border:2px solid #fff3c4;pointer-events:none;transition:opacity .3s";
+    document.body.appendChild(el);
+  }
+  el.textContent = `🔥 Hot Streak! ${name} ×${count}`;
+  el.style.opacity = "1";
+  clearTimeout((el as any)._t);
+  (el as any)._t = setTimeout(() => { if (el) el.style.opacity = "0"; }, 2600);
+}
+
+function countSeatCards(s: TableState): number {
+  let n = 0;
+  for (const seat of s.seats) {
+    if (!seat) continue;
+    for (const h of seat.hands) n += h.cards.length;
+  }
+  return n;
+}
+
+function countBankerVisible(s: TableState): number {
+  return s.banker.cards.length + s.banker.cards.filter((c) => c.faceUp).length;
+}
+
 function diffSounds(a: TableState | null, b: TableState) {
   if (!a || a.roundNo !== b.roundNo) {
-    if (!a || b.phase === "staking") aoa.playTokenDrop(); // brass token drop on sit / join / new hand
-    if (b.phase === "staking") sfx.deal(Math.min(6, b.seats.filter(Boolean).length) + 1);
+    if (a && a.roundNo !== b.roundNo) aoa.playRoundSweep();
+    if (!a || b.phase === "staking") aoa.playTokenDrop();
+    if (b.phase === "staking" || b.phase === "player_turns") {
+      sfx.deal(Math.max(2, Math.min(6, b.seats.filter(Boolean).length) + 1));
+    }
     return;
   }
   if (a.phase === "staking" && b.phase === "player_turns") {
-    sfx.deal(Math.min(6, b.seats.filter(Boolean).length) + 1);
+    sfx.deal(Math.max(2, Math.min(6, b.seats.filter(Boolean).length) + 1));
+  } else {
+    // Crisp card flick on every Twist / Buy / Split card dealt or Banker card draw/reveal
+    const prevCards = countSeatCards(a), nextCards = countSeatCards(b);
+    const prevBanker = countBankerVisible(a), nextBanker = countBankerVisible(b);
+    if (nextCards > prevCards) {
+      const added = nextCards - prevCards;
+      if (added === 1) sfx.flick();
+      else sfx.deal(Math.min(4, added));
+    } else if (nextBanker > prevBanker) {
+      sfx.flick();
+    }
   }
   if (b.phase === "showdown" && a.phase !== "showdown") {
-    if (b.summary?.banner === "PONTOON!" || b.summary?.banner === "FIVE CARD TRICK!") { sfx.fanfare(); aoa.playCoinCascade(true); }
-    else if (b.summary?.winners.length) { sfx.win(); aoa.playCoinClink(3); }
-    else sfx.bust();
+    const winners = b.summary?.winners || [];
+    const winnerNames = new Set(winners.map((w) => w.name));
+    for (const seat of b.seats) {
+      if (!seat) continue;
+      if (winnerNames.has(seat.name)) {
+        const next = (winStreaks.get(seat.name) || 0) + 1;
+        winStreaks.set(seat.name, next);
+        if (next >= 2) showHotStreak(seat.name, next);
+      } else {
+        winStreaks.set(seat.name, 0);
+      }
+    }
+    const bigWin =
+      b.summary?.banner === "PONTOON!" ||
+      b.summary?.banner === "FIVE CARD TRICK!" ||
+      b.summary?.banner === "BANKER BUST!" ||
+      winners.some((w) => w.amount >= 500);
+    if (bigWin && winners.length) {
+      sfx.fanfare();
+      aoa.playCashDrawer();
+      aoa.playCoinTrough(12);
+    } else if (winners.length) {
+      sfx.win();
+      aoa.playCoinClink(3);
+    } else {
+      sfx.bust();
+    }
   }
   if ((b.legal && !a.legal) || (b.stakeLimits && !a.stakeLimits)) sfx.yourTurn();
 }

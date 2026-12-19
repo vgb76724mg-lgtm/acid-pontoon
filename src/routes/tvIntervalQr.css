@@ -15,3 +15,67 @@
 .tv-interval-qr.corner .tv-interval-code b { font-size: 22px; }
 .tv-interval-hint { font-size: 13px; font-weight: 700; color: #444; }
 .tv-qr-toggle.on { outline: 3px solid #ffd23f; }
+
+/* OLL-334: one QR at a time, always fully on screen, responsive at 1280x720 and 390x844 */
+.tv-qr-card[hidden] { display: none !important; }
+.tv-interval-qr {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60;
+  box-sizing: border-box; width: max-content; max-width: min(92vw, 360px);
+}
+.tv-interval-qr svg { width: min(300px, 74vw, 46vh) !important; height: auto !important; max-width: 100%; }
+.tv-qr-toggle { white-space: nowrap; flex: 0 0 auto; }
+
+/* Portrait / narrow screens: stack the TV so the side panel (and its start-menu QR card) is full width and centred */
+@media (max-width: 760px), (orientation: portrait) {
+  .tv { height: auto; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-x: hidden; overflow-y: auto; }
+  .tv-side { order: -1; padding-top: 124px; }
+  .tv-main { order: 0; min-height: 40dvh; padding-top: 8px; }
+  .tv .tv-main > .tv-head { position: fixed; top: 0; left: 0; right: 0; padding: 8px 10px; gap: 6px 8px; flex-wrap: wrap; background: #000d; z-index: 70; }
+  .tv-side { border-left: 0; border-top: 2px solid #ffffff22; width: 100%; box-sizing: border-box; align-items: center; overflow: visible; }
+  .tv-side > * { width: 100%; max-width: min(92vw, 420px); box-sizing: border-box; }
+  .tv-qr-card { width: min(92vw, 360px); max-width: min(92vw, 360px); margin: 0 auto; }
+  .tv-qr-card svg { width: min(230px, 58vw, 30dvh) !important; height: auto !important; }
+  .tv-qr-card { padding: 10px; }
+  .tv-code { font-size: 38px !important; letter-spacing: 8px !important; }
+  .tv-code { font-size: 44px; }
+  .felt-wrap.big { margin-top: 8px; }
+}
+/* Keep the start-menu QR fully on screen when the side panel is taller than the TV */
+@media (min-width: 761px) and (orientation: landscape) {
+  .tv-side { overflow-y: auto; }
+  .tv-qr-card { flex: 0 0 auto; }
+  .tv-qr-card svg { width: min(220px, 30vh) !important; height: auto !important; }
+}
+/* Keep the start-menu QR fully on screen when the side panel is taller than the TV */
+@media (min-width: 761px) and (orientation: landscape) {
+  .tv-side { overflow-y: auto; }
+  .tv-qr-card { flex: 0 0 auto; }
+  .tv-qr-card svg { width: min(220px, 30vh) !important; height: auto !important; }
+}
+
+/* Landscape TV: keep the whole side panel (start-menu QR included) inside 720px-high screens, so focusing
+   Start/Deal never scrolls the QR off the top */
+@media (min-width: 761px) and (orientation: landscape) {
+  .tv-side { overflow: clip; gap: 8px; padding: 10px 14px; }
+  .tv-qr-card { padding: 8px; gap: 3px; }
+  .tv-qr-card svg { width: min(190px, 25vh) !important; height: auto !important; }
+  .tv-code { font-size: 40px; line-height: 1; }
+  .tv-scan { font-size: 14px; }
+  .tv-controls { gap: 6px; }
+  .tv-controls .big-btn { padding: 8px 10px; }
+}
+/* Portrait TV: the page itself never scrolls (tapping Start/Deal used to scroll <body> and push the QR
+   under the fixed header); the TV layout scrolls inside itself instead, below the fixed header. */
+@media (max-width: 760px), (orientation: portrait) {
+  html:has(.tv), body:has(.tv) { overflow: clip; height: 100%; }
+  .tv { height: 100dvh; min-height: 0; overflow-y: auto; scroll-padding-top: 140px; }
+}
+/* Portrait TV: rows size to their content (the side panel used to be squashed to ~half the screen and its
+   Deal/Start buttons spilled out underneath the table) */
+@media (max-width: 760px), (orientation: portrait) {
+  .tv { grid-template-rows: max-content max-content; align-content: start; }
+  .tv-side { min-height: max-content; height: auto; overflow: visible; }
+  /* OLL-334: tv-main must sit above tv-side (z 1), else the fixed header QR/sound buttons are covered and unclickable on portrait */
+  .tv-main { min-height: 0; position: relative; z-index: 2; }
+  .tv-side { position: relative; z-index: 1; }
+}

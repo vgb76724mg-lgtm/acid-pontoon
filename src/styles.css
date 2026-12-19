@@ -453,7 +453,7 @@ html, body { max-width: 100vw; overflow-x: hidden; }
 @media (max-width:600px){
   .app>.topbar{padding:5px 8px;gap:6px}
   .app>.topbar .logo{font-size:16px!important}
-  .app .top-right .audio .vol{display:none}
+  /* vol pill handles mobile */
   .app .top-right .ibtn{min-width:34px;height:34px}
   .app>.topbar>.free-badge{display:none}
   .mini{padding:4px 8px;font-size:12px;min-height:34px}
@@ -553,7 +553,7 @@ html, body { max-width: 100vw; overflow-x: hidden; }
   .app .top-right{gap:4px}
   .app .top-right .mini{padding:4px 6px;font-size:12px}
   .app .top-right .audio{gap:4px}
-  .app .top-right .audio .ibtn:nth-of-type(2){display:none}
+  /* single vol pill */
   .table-wrap.tall .seat .bet-pill, .table-wrap.tall .seat .act-tag{position:absolute;left:50%;transform:translateX(-50%);margin:0;z-index:6;font-size:9px;padding:0 5px;line-height:14px}
   .table-wrap.tall .seat .bet-pill{top:calc(100% - 6px)}
   .table-wrap.tall .seat .act-tag{top:calc(100% + 9px)}
@@ -762,7 +762,7 @@ html, body { max-width: 100vw; overflow-x: hidden; }
 .table-wrap.tall .seat.winner[data-pos="0"]::before{left:auto;right:calc(100% + 4px)}
 
 /* Once-per-phone first-time prompt on the Invite Friend button */
-.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:auto;cursor:pointer;opacity:0;transition:opacity .35s ease;font-family:inherit}
+.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:none;cursor:default;opacity:0;transition:opacity .35s ease;font-family:inherit}
 .invite-hint.show{opacity:1}
 .invite-hint::before{content:"";position:absolute;left:var(--arrow-x,50%);width:12px;height:12px;background:#fff6d6;border-left:2px solid #1b1206;border-top:2px solid #1b1206;transform:translateX(-50%) rotate(45deg)}
 .invite-hint[data-place="below"]::before{top:-8px}
@@ -785,3 +785,9 @@ html, body { max-width: 100vw; overflow-x: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .aoa-next-pulse, .aoa-next-pulse-soft { animation: none; outline: 3px solid #ffd65a; outline-offset: 2px; }
 }
+
+/* Ghosted corner "+ Friend" nudge: see-through, slow soft pulse, crisp on tap/hover. Never covers cards, chips or buttons. */
+.friend-nudge.invite-friend-btn{position:fixed;left:6px;top:78px;z-index:34;min-height:26px;padding:3px 9px;font-size:11px;font-weight:800;letter-spacing:.2px;color:#eafff1;background:rgba(20,40,28,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border:1px solid rgba(190,255,210,.38);border-radius:999px;box-shadow:0 0 8px rgba(120,255,170,.18);animation:friendNudgePulse 3.2s ease-in-out infinite}
+@keyframes friendNudgePulse{0%,100%{opacity:.42;box-shadow:0 0 4px rgba(120,255,170,.10)}50%{opacity:.85;box-shadow:0 0 12px rgba(120,255,170,.38)}}
+.friend-nudge.invite-friend-btn:hover,.friend-nudge.invite-friend-btn:active,.friend-nudge.invite-friend-btn:focus-visible{animation:none;opacity:1;background:rgba(20,40,28,.88);border-color:#ffd54f}
+@media (prefers-reduced-motion:reduce){.friend-nudge.invite-friend-btn{animation:none;opacity:.7}}

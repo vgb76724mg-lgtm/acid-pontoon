@@ -158,11 +158,11 @@ function SoloTable({ hello }: { hello: Hello }) {
         <PontoonTableView s={state} banter={banter} emojis={emojis} />
         {/* emoji button lives inside the stage so it always floats above the bottom control dock */}
         <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} />
+      <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/hand?room=" + room.code} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />
       </main>
 
       <footer className="dock">
         <div className="dock-info">
-          <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/hand?room=" + room.code} />
           <span data-testid="play-status">{statusText(state)}</span>
           {state.hint && <span className="hint-pill" data-testid="play-hand-total">Your Hand: <b>{state.hint}</b></span>}
         </div>

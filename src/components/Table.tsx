@@ -239,7 +239,7 @@ function SeatBox({
         <div className="info">
           <div className="name">
             {p.name}
-            {isYou ? " (You)" : ""}
+            {isYou && p.name.trim().toLowerCase() !== "you" ? " (You)" : ""}
             {p.isBanker ? " 👑" : ""}
           </div>
           <div className="stack">{p.stack.toLocaleString()}</div>

@@ -3,8 +3,8 @@ import { attachInviteHint } from "../lib/inviteShare";
 import { inviteFeedback, shareInvite } from "../lib/inviteShare";
 
 /** One-tap Invite Friend button. `getUrl` returns the live join link at tap time. */
-export function InviteFriendButton({ game, getUrl, className, compact, testId }: {
-  game: string; getUrl: () => string; className?: string; compact?: boolean; testId?: string;
+export function InviteFriendButton({ game, getUrl, className, compact, testId, label }: {
+  game: string; getUrl: () => string; className?: string; compact?: boolean; testId?: string; label?: string;
 }) {
   const [fb, setFb] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -24,7 +24,7 @@ export function InviteFriendButton({ game, getUrl, className, compact, testId }:
     <>
       <button ref={btnRef} type="button" className={"invite-friend-btn" + (className ? " " + className : "")} data-testid={testId || "btn-invite-friend"}
         aria-label={"Invite a friend to " + game} title="Invite Friend — share your table link" onClick={onTap}>
-        {compact ? "📲 Invite" : "📲 Invite Friend"}
+        {label ?? (compact ? "📲 Invite" : "📲 Invite Friend")}
       </button>
       {fb && <div className="invite-friend-fb" role="status" data-testid="invite-feedback">{fb}</div>}
     </>

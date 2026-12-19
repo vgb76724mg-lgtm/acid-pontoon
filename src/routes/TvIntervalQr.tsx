@@ -10,20 +10,18 @@ import "./tvIntervalQr.css";
  *  - during an active hand: hidden (the side-panel QR stays available)
  *  - host "QR" toggle in the TV header shows/hides the big card at any time (pause / invite moment)
  */
-export function TvIntervalQr({ url, code, phase, game, manual }: { url: string; code: string; phase: string; game: string; manual: boolean | null }) {
-  const lobby = phase === "waiting";
+export function TvIntervalQr({ url, code, phase, game, show }: { url: string; code: string; phase: string; game: string; show: boolean }) {
   const between = phase === "showdown";
-  const show = manual === null ? lobby || between : manual;
   if (!show) return null;
-  const corner = !lobby;
+  const corner = false; // always the clean centred big card (never a corner duplicate)
   const pontoon = game === "Acid Pontoon";
-  const kicker = lobby
+  const kicker = phase === "waiting"
     ? "SCAN WITH PHONE TO PLAY"
     : between
       ? (pontoon ? "BETWEEN ROUNDS · SCAN TO JOIN NEXT ROUND" : "BETWEEN HANDS · SCAN TO JOIN NEXT HAND")
       : "SCAN TO JOIN";
   return (
-    <div className={"tv-interval-qr" + (corner ? " corner" : "")} data-testid="tv-interval-qr" data-mode={corner ? "corner" : "lobby"} aria-label={"Scan to join " + game}>
+    <div className={"tv-interval-qr" + (corner ? " corner" : "")} data-testid="tv-interval-qr" data-mode="big" aria-label={"Scan to join " + game}>
       <div className="tv-interval-kicker">{kicker}</div>
       <QR url={url} size={corner ? 170 : 300} testId="tv-interval-qr-svg" />
       <div className="tv-interval-code">Room <b>{code}</b></div>

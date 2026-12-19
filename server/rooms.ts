@@ -385,6 +385,7 @@ export function attach(ws: WebSocket) {
     } catch {
       return;
     }
+    if (msg && msg.t === "ping") { if (client.ws.readyState === 1) client.ws.send(JSON.stringify({ t: "pong", at: Date.now() })); return; }
     if (!client.room) {
       if (msg.t !== "hello") return;
       const mode = String(msg.mode || "solo");
