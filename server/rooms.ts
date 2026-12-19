@@ -444,6 +444,7 @@ export function attach(ws: WebSocket) {
         rooms.set(room.code, room);
         client.room = room;
         client.role = "tv";
+        room.fillBots(4);
         client.name = "TV Host";
         client.isHost = true;
         room.clients.add(client);

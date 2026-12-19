@@ -333,6 +333,7 @@ export class PontoonTable {
     this.bankerSeat = -1;
     this.nextBankerSeat = -1;
     this.bankerCards = [];
+    this.deck = [];
     this.phase = "waiting";
     this.actingSeat = -1;
     this.actingHandIndex = 0;
@@ -404,14 +405,16 @@ export class PontoonTable {
     this.bankerSeat = this.resolveNextBanker();
     this.nextBankerSeat = this.bankerSeat;
     this.roundNo++;
+    const hadPontoonLastRound = Boolean(
+      this.summary && (this.summary.bankerPontoon || this.summary.winners.some((w) => w.label.toUpperCase().includes("PONTOON")))
+    );
     this.summary = null;
     this.actingSeat = -1;
     this.actingHandIndex = 0;
-
     if (this.fixedDeck) {
       this.deck = this.fixedDeck;
       this.fixedDeck = null;
-    } else {
+    } else if (this.deck.length < 18 || hadPontoonLastRound) {
       this.deck = makeDeck(this.rng);
     }
 
