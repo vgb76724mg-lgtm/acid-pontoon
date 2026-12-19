@@ -64,9 +64,11 @@ export default function TvApp() {
           <FreeBadge />
           <AudioControls />
           <button className={"ibtn tv-qr-toggle" + (qrShown ? " on" : "")} onClick={() => setQrManual(!qrShown)} title="Show / hide big join QR" aria-pressed={qrShown} data-testid="tv-qr-toggle">📱 QR</button>
+          {/* OLL-341: phone escape from the TV host screen */}
+          <a className="tv-phone-escape" href="/play" data-testid="tv-phone-escape">← Play on This Phone</a>
         </div>
         <PontoonTableView s={state} big banter={banter} emojis={emojis} />
-        <TvIntervalQr show={bigQrVisible} url={handUrl} code={room.code} phase={state.phase} game="Acid Pontoon" />
+        <TvIntervalQr show={bigQrVisible} url={handUrl} code={room.code} phase={state.phase} game="Acid Pontoon" onClose={() => setQrManual(false)} />
         <div className="tv-status" data-testid="tv-status">{statusText(state)}</div>
       </div>
 
