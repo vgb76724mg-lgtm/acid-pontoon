@@ -102,6 +102,11 @@ function Hand({ hello }: { hello: Hello }) {
   const gbMeH = state && state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const gbAllBust = !!gbMeH && gbMeH.hands.length > 0 && gbMeH.hands.every((h) => h.status === "bust");
   useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting" || gbAllBust) setGoBlind(false); }, [gbPhase, gbRound, gbAllBust]);
+  // OLL-354: sync MY Go Blind / Peek state to the server so every phone + the TV can show my 🙈 BLIND seat badge.
+  const syncSeated = !!state && state.youSeat >= 0;
+  const syncHasCards = !!gbMeH && gbMeH.hands.some((h) => h.cards.length > 0);
+  const syncBlind = goBlind && syncHasCards && gbPhase !== "showdown";
+  useEffect(() => { if (syncSeated) send({ t: "setBlind", on: syncBlind }); }, [syncBlind, syncSeated, gbRound, send]);
   const [holding, setHolding] = useState(false);
   const [lift, setLift] = useState(0);
   const [hint, setHint] = useState(false);

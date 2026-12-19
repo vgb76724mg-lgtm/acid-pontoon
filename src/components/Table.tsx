@@ -167,6 +167,10 @@ export function PontoonTableView({
   );
 }
 
+function s_phase_blind(p: PublicSeat, isYou: boolean, localBlind: boolean) {
+  return !!p.isBlind || (isYou && localBlind);
+}
+
 function SeatBox({
   p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis, fx, localBlind = false, onUnblind,
 }: {
@@ -182,6 +186,8 @@ function SeatBox({
       </div>
     );
   }
+  // OLL-354: synced per-player blind badge (server isBlind) — own seat also lights up instantly from the local toggle.
+  const seatBlind = s_phase_blind(p, isYou, localBlind);
   const totalStake = p.hands.reduce((acc, h) => acc + h.stake, 0);
   const anyBust = p.hands.length > 0 && p.hands.every((h) => h.status === "bust");
   const anyPontoon = p.hands.some((h) => h.status === "pontoon");
@@ -254,6 +260,9 @@ function SeatBox({
           </div>
           <div className="stack">{p.stack.toLocaleString()}</div>
         </div>
+        {seatBlind && (
+          <div className={"seat-blind-badge" + (isYou ? " own" : "")} data-testid={"blind-badge-" + idx}>🙈 BLIND</div>
+        )}
         {(p as any).waitingNext && <div className="angry-next" data-testid={"angry-next-" + idx}>😠 Next round</div>}
       </div>
 

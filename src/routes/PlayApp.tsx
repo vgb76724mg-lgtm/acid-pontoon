@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aoa } from "../audio/aoa";
 import { usePontoon, savedName, saveName, type Hello } from "../lib/socket";
 import type { TableState } from "../lib/types";
@@ -11,6 +11,7 @@ import { ProfileBadge, ProfileEditor, loadProfile, saveProfile, profileToAvatar,
 import { sfx } from "../audio/sfx";
 import { InviteFriendButton } from "../components/InviteFriend";
 import { pontoonCallouts } from "../lib/showdownFx";
+import { FeedbackPop, noteHandFinished } from "../components/FeedbackPop";
 
 export function statusText(s: TableState): string {
   if (s.phase === "waiting") return "Ready to deal — press Start Round!";
@@ -103,6 +104,17 @@ function SoloTable({ hello }: { hello: Hello }) {
   const gbMe = state && state.youSeat >= 0 ? state.seats[state.youSeat] : null;
   const gbAllBust = !!gbMe && gbMe.hands.length > 0 && gbMe.hands.every((h) => h.status === "bust");
   useEffect(() => { if (gbPhase === "showdown" || gbPhase === "waiting" || gbAllBust) setGoBlind(false); }, [gbPhase, gbRound, gbAllBust]);
+  // OLL-354: count finished rounds I was actually dealt into, for the spaced-out feedback pop-up.
+  const fbCounted = useRef<number>(-1);
+  const fbDealt = !!gbMe && gbMe.hands.some((h) => h.cards.length > 0);
+  useEffect(() => {
+    if (gbPhase === "showdown" && fbDealt && gbRound != null && fbCounted.current !== gbRound) { fbCounted.current = gbRound; noteHandFinished(); }
+  }, [gbPhase, gbRound, fbDealt]);
+  // OLL-354: sync MY Go Blind / Peek state to the server so every phone + the TV can show my 🙈 BLIND seat badge.
+  const syncSeated = !!state && state.youSeat >= 0;
+  const syncHasCards = !!gbMe && gbMe.hands.some((h) => h.cards.length > 0);
+  const syncBlind = goBlind && syncHasCards && gbPhase !== "showdown";
+  useEffect(() => { if (syncSeated) send({ t: "setBlind", on: syncBlind }); }, [syncBlind, syncSeated, gbRound, send]);
 
   const seated = !!state && state.youSeat >= 0;
   useEffect(() => {
@@ -182,7 +194,6 @@ function SoloTable({ hello }: { hello: Hello }) {
         {/* emoji button lives inside the stage so it always floats above the bottom control dock */}
         <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
       <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/play?room=" + room.code + "&invite=1"} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />
-        {localBlind && <div className="blind-corner-pill" data-testid="blind-corner">🙈 BLIND</div>}
       </main>
 
       <footer className="dock">
@@ -210,6 +221,7 @@ function SoloTable({ hello }: { hello: Hello }) {
         )}
       </footer>
 
+      <FeedbackPop />
       {editProf && <ProfileEditor value={prof} name={me?.name || "You"} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}
     </div>

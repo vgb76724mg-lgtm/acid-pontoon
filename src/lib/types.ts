@@ -32,6 +32,8 @@ export interface PublicSeat {
   lastAction: string;
   busted: boolean;
   hands: PublicHand[];
+  isBlind?: boolean; // OLL-354: this player is playing blind (synced by the server)
+  waitingNext?: boolean;
 }
 
 export interface HouseRules {

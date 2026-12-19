@@ -78,6 +78,8 @@ class Room {
   private lastQuipRound = 0;
   // OLL-352: invited friends seated mid-round at a 2+ human table wait (😠) for the next round.
   lateJoin = new Set<string>();
+  // OLL-354: per-player "Go Blind" state, shared with the whole table (playerId -> blind).
+  blindIds = new Set<string>();
   pendingLeaving = new Map<string, number>(); // sockets that dropped while waiting -> seat, cleaned at next deal
 
   constructor(code: string, mode: Mode) {
@@ -117,6 +119,14 @@ class Room {
       const mid = this.table.phase === "staking" || this.table.phase === "player_turns";
       if (mid && Array.isArray(state.seats)) {
         for (const id of this.lateJoin) { const si = this.seatOf(id); if (si >= 0 && state.seats[si]) state.seats[si].waitingNext = true; }
+      }
+      if (Array.isArray(state.seats)) {
+        const blindOver = this.table.phase === "showdown" || this.table.phase === "waiting";
+        state.seats.forEach((sp: any, si: number) => {
+          if (!sp) return;
+          const tp = this.table.seats[si];
+          sp.isBlind = !blindOver && !!tp && this.blindIds.has(tp.id);
+        });
       }
       const waitingMe = mid && !!c.playerId && this.lateJoin.has(c.playerId);
       send(c, { t: "state", room: { ...info, waitingNextRound: waitingMe }, state });
@@ -194,6 +204,7 @@ class Room {
   startRound() {
     this.clearTimers();
     this.lateJoin.clear();
+    this.blindIds.clear(); // OLL-354: blind badges reset each new round
     for (const [id, seat] of this.pendingLeaving) { if (this.table.seats[seat]?.id === id) this.table.removeSeat(seat); }
     this.pendingLeaving.clear();
     // Auto-rebuy busted bots
@@ -353,6 +364,13 @@ class Room {
         this.broadcast();
         if (this.table.phase === "waiting" && this.table.canStartRound()) this.startRound();
       }
+      return;
+    }
+    if (t === "setBlind" && seat >= 0 && c.playerId) {
+      // OLL-354: share this player's Go Blind / Peek state with everyone at the table.
+      const on = !!msg.on && this.table.phase !== "showdown" && this.table.phase !== "waiting";
+      if (on) this.blindIds.add(c.playerId); else this.blindIds.delete(c.playerId);
+      this.broadcast();
       return;
     }
     if (t === "avatar" && seat >= 0) {
