@@ -208,10 +208,10 @@ function diffSounds(a: TableState | null, b: TableState) {
       winners.some((w) => w.amount >= 500);
     if (bigWin && winners.length) {
       sfx.fanfare();
-      aoa.playCashDrawer();
-      aoa.playCoinTrough(12);
+      aoa.playJackpot(); // Pontoon / 5-Card Trick / big win: bell + siren whoop + till ka-ching + coin trough
     } else if (winners.length) {
       sfx.win();
+      aoa.playCashDrawer(); // vintage pub till "ka-ching!" on every regular win
       aoa.playCoinClink(3);
     } else {
       sfx.bust();
