@@ -97,6 +97,7 @@ export interface TableState {
 }
 
 export interface RoomInfo {
+  waitingNextRound?: boolean;
   code: string;
   mode: "solo" | "tv";
   autoDeal: boolean;

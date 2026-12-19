@@ -76,6 +76,9 @@ class Room {
   private botTimer: NodeJS.Timeout | null = null;
   private dealTimer: NodeJS.Timeout | null = null;
   private lastQuipRound = 0;
+  // OLL-352: invited friends seated mid-round at a 2+ human table wait (😠) for the next round.
+  lateJoin = new Set<string>();
+  pendingLeaving = new Map<string, number>(); // sockets that dropped while waiting -> seat, cleaned at next deal
 
   constructor(code: string, mode: Mode) {
     this.code = code;
@@ -110,7 +113,13 @@ class Room {
     const info = this.roomInfo();
     for (const c of this.clients) {
       const seat = c.role === "player" ? this.seatOf(c.playerId) : -1;
-      send(c, { t: "state", room: info, state: this.table.viewFor(seat) });
+      const state: any = this.table.viewFor(seat);
+      const mid = this.table.phase === "staking" || this.table.phase === "player_turns";
+      if (mid && Array.isArray(state.seats)) {
+        for (const id of this.lateJoin) { const si = this.seatOf(id); if (si >= 0 && state.seats[si]) state.seats[si].waitingNext = true; }
+      }
+      const waitingMe = mid && !!c.playerId && this.lateJoin.has(c.playerId);
+      send(c, { t: "state", room: { ...info, waitingNextRound: waitingMe }, state });
     }
   }
 
@@ -152,6 +161,31 @@ class Room {
     this.broadcast();
   }
 
+  humans(): number {
+    return this.table.seats.filter((p) => p && !p.isBot).length;
+  }
+
+  midRound(): boolean {
+    return this.table.phase === "staking" || this.table.phase === "player_turns";
+  }
+
+  // OLL-352: refund the unfinished round's stakes to every seat, clear it, and deal a fresh round with the friend in.
+  freshRestartForFriend(name: string) {
+    this.clearTimers();
+    const t = this.table;
+    if (this.midRound()) {
+      for (const p of t.seats) {
+        if (!p) continue;
+        for (const h of p.hands) { if (h.stake > 0) { p.stack += h.stake; h.stake = 0; } }
+      }
+      t.phase = "showdown"; // a finished phase, so startRound() may deal again
+    }
+    this.lateJoin.clear();
+    this.broadcastAll({ t: "chat", from: "Dealer", text: name + " joined — fresh round dealt, stakes refunded! 🔄", at: Date.now() });
+    if (t.canStartRound()) this.startRound();
+    else this.broadcast();
+  }
+
   clearTimers() {
     if (this.botTimer) { clearTimeout(this.botTimer); this.botTimer = null; }
     if (this.dealTimer) { clearTimeout(this.dealTimer); this.dealTimer = null; }
@@ -159,6 +193,9 @@ class Room {
 
   startRound() {
     this.clearTimers();
+    this.lateJoin.clear();
+    for (const [id, seat] of this.pendingLeaving) { if (this.table.seats[seat]?.id === id) this.table.removeSeat(seat); }
+    this.pendingLeaving.clear();
     // Auto-rebuy busted bots
     for (let i = 0; i < MAX_SEATS; i++) {
       const p = this.table.seats[i];
@@ -361,7 +398,8 @@ class Room {
     this.clients.delete(c);
     if (c.role === "player" && c.playerId) {
       const s = this.seatOf(c.playerId);
-      if (s >= 0) this.table.removeSeat(s);
+      if (s >= 0 && this.lateJoin.has(c.playerId) && this.midRound()) this.pendingLeaving.set(c.playerId, s); // waiting friend: tidy at next deal
+      else if (s >= 0) this.table.removeSeat(s);
       this.broadcast();
       this.scheduleNext();
     }
@@ -389,14 +427,14 @@ export function attach(ws: WebSocket) {
     if (!client.room) {
       if (msg.t !== "hello") return;
       const mode = String(msg.mode || "solo");
-      const name = cleanName(msg.name, "Player");
+      let name = cleanName(msg.name, "Player");
       if (mode === "solo") {
         const room = new Room(newCode(), "solo");
         rooms.set(room.code, room);
         client.room = room;
         client.isHost = true;
         room.clients.add(client);
-        room.addHuman(client, name);
+        room.addHuman(client, /^(you|mate|player|guest)( \d+)?$/i.test(name) ? "Player 1" : name); // OLL-352: never seat the host as "You" (friends would see another player labelled "You")
         room.fillBots(4);
         room.startRound();
         return;
@@ -415,10 +453,17 @@ export function attach(ws: WebSocket) {
       if (mode === "hand") {
         const code = String(msg.room || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
         const room = rooms.get(code);
+        if (room && /^(you|mate|player|guest)( \d+)?$/i.test(name)) { // invited friend with no nickname: friendly guest name
+          const taken = new Set(room.table.seats.filter((p) => p).map((p) => p!.name));
+          let n = 2; while (taken.has("Mate " + n)) n++;
+          name = "Mate " + n;
+        }
         if (!room) {
           send(client, { t: "error", fatal: true, error: "Room " + code + " not found. Scan the TV QR again!" });
           return;
         }
+        const humansBefore = room.humans();
+        const wasMid = room.midRound();
         client.room = room;
         room.clients.add(client);
         const seat = room.addHuman(client, name);
@@ -428,7 +473,13 @@ export function attach(ws: WebSocket) {
           client.room = null;
           return;
         }
-        room.broadcast();
+        // OLL-352: invited friend lands mid-round
+        if (wasMid && humansBefore === 1) room.freshRestartForFriend(name); // 1 human + House Players -> fresh round, friend dealt in
+        else if (wasMid && humansBefore >= 2 && client.playerId) { room.lateJoin.add(client.playerId); room.broadcast(); } // 2+ humans -> 😠 waits for next round
+        else {
+          room.broadcast();
+          if (room.table.phase === "showdown" || room.table.phase === "waiting") room.scheduleNext();
+        }
         return;
       }
       return;

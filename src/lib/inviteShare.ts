@@ -54,7 +54,7 @@ export async function shareInvite(game: string, url: string): Promise<InviteResu
 
 export function inviteFeedback(r: InviteResult, url: string): string | null {
   if (r === "shared") return "📲 Invite sent!";
-  if (r === "copied") return "✅ Link copied!";
+  if (r === "copied") return "Invite link copied — text it to your mate!";
   if (r === "failed") return "Copy this link: " + url;
   return null; // cancelled: no message
 }

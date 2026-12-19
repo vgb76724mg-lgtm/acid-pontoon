@@ -31,8 +31,14 @@ export function statusText(s: TableState): string {
 
 export default function PlayApp() {
   useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
-  const [name, setName] = useState(savedName() || "You");
-  const [hello, setHello] = useState<Hello | null>(null);
+  const [name, setName] = useState(savedName() || "Player 1");
+  // OLL-352: direct-to-table friend invite — /play?room=CODE&invite=1 drops the friend straight into that live table.
+  const inviteParams = new URLSearchParams(location.search);
+  const inviteRoom = (inviteParams.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  const inviteName = (inviteParams.get("name") || "").trim().slice(0, 14);
+  const [hello, setHello] = useState<Hello | null>(
+    inviteRoom.length === 4 ? { mode: "hand", room: inviteRoom, name: inviteName || savedName() || "Mate" } : null,
+  );
   const [prof, setProf] = useState<Profile>(loadProfile());
   const [editProf, setEditProf] = useState(false);
 
@@ -66,7 +72,7 @@ export default function PlayApp() {
             className="big-btn aoa-next-pulse"
             data-testid="btn-play-solo"
             onClick={() => {
-              const n = name.trim() || "You";
+              const n = name.trim() || "Player 1";
               saveName(n);
               sfx.unlock();
               setHello({ mode: "solo", name: n });
@@ -87,7 +93,7 @@ export default function PlayApp() {
 }
 
 function SoloTable({ hello }: { hello: Hello }) {
-  const { state, room, banter, emojis, error, send } = usePontoon(hello);
+  const { state, room, banter, emojis, error, fatal, send } = usePontoon(hello);
   const [prof, setProf] = useState<Profile>(loadProfile());
   const [editProf, setEditProf] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -108,6 +114,16 @@ function SoloTable({ hello }: { hello: Hello }) {
     saveProfile(p);
     send({ t: "avatar", avatar: profileToAvatar(p) });
   };
+
+  if (fatal) {
+    return (
+      <div className="lobby" data-testid="invite-gone">
+        <Logo size={36} />
+        <p className="err">{fatal}</p>
+        <a className="big-btn" href="/play">🃏 Play Acid Pontoon</a>
+      </div>
+    );
+  }
 
   if (!state || !room) {
     return (
@@ -165,13 +181,13 @@ function SoloTable({ hello }: { hello: Hello }) {
         <PontoonTableView s={state} banter={banter} emojis={emojis} heroBlind={localBlind} onHeroUnblind={() => setGoBlind(false)} />
         {/* emoji button lives inside the stage so it always floats above the bottom control dock */}
         <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
-      <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/hand?room=" + room.code} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />
+      <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/play?room=" + room.code + "&invite=1"} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />
         {localBlind && <div className="blind-corner-pill" data-testid="blind-corner">🙈 BLIND</div>}
       </main>
 
       <footer className="dock">
         <div className="dock-info">
-          <span data-testid="play-status">{statusText(state)}</span>
+          <span data-testid="play-status">{(room as any).waitingNextRound ? "😠 You're seated — dealt in next round!" : statusText(state)}</span>
           {state.hint && (localBlind ? <span className="hint-pill" data-testid="play-hand-total">🙈 <b>Playing Blind</b></span> : <span className="hint-pill" data-testid="play-hand-total">Your Hand: <b>{state.hint}</b></span>)}
         </div>
         {state.stakeLimits ? (

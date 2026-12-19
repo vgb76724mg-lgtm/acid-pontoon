@@ -11,6 +11,7 @@ import { statusText } from "./PlayApp";
 import { EmojiFab } from "../components/EmojiFab";
 import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
 import { pontoonFx, shortLabel } from "../lib/showdownFx";
+import { InviteFriendButton } from "../components/InviteFriend";
 
 export default function HandApp() {
   useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
@@ -182,6 +183,7 @@ function Hand({ hello }: { hello: Hello }) {
       <div className="hand-head">
         <Logo size={15} />
         <span className="code-chip">Room {room.code}</span>
+        <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/play?room=" + room.code + "&invite=1"} compact label="+ Friend" testId="btn-friend-nudge-hand" />
         {localBlind && <span className="hand-blind-pill" data-testid="blind-corner">🙈 BLIND</span>}
         {state.youSeat >= 0 && (
           <button className="head-profile" data-testid="hand-profile" aria-label="Change your profile pic" onClick={() => setEditProf(true)}>

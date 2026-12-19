@@ -254,6 +254,7 @@ function SeatBox({
           </div>
           <div className="stack">{p.stack.toLocaleString()}</div>
         </div>
+        {(p as any).waitingNext && <div className="angry-next" data-testid={"angry-next-" + idx}>😠 Next round</div>}
       </div>
 
       {isYou && (totalStake > 0 || youTag) && (
