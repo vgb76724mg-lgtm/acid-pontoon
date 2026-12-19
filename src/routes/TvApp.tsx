@@ -147,7 +147,7 @@ export default function TvApp() {
           </details>
 
           <div className="muted">
-            {humans} on phones · {room.bots} bots · {room.freeSeats} free seats
+            {humans} on phones · {room.bots} house players · {room.freeSeats} free seats
           </div>
         </div>
 

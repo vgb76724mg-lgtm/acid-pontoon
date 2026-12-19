@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { BanterItem, ChatItem, RoomInfo, SeatEmoji, TableState } from "./types";
 import { sfx } from "../audio/sfx";
 import { aoa } from "../audio/aoa";
+import { voiceSprinkle } from "../audio/voiceSprinkle";
 
 export type Hello =
   | { mode: "solo"; name: string }
@@ -64,10 +65,13 @@ export function usePontoon(hello: Hello | null) {
           setState(m.state);
           setRoom(m.room);
           try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
+          try { sprinkleOnState(before, m.state); } catch { /* voice sprinkle is optional */ }
         } else if (m.t === "chat") {
           setChat((c) => [...c.slice(-40), { from: m.from, text: m.text, at: m.at }]);
         } else if (m.t === "banter") {
           addBanter({ botKey: m.botKey || "oldbo", name: m.name || "Banker", avatar: m.avatar || "🕶️", text: m.text, kind: m.kind });
+          // Light voice sprinkle: banker quips on big moments only (not every deal), ~45% of the time.
+          if (m.kind && m.kind !== "deal") voiceSprinkle.sprinkle({ isMuted: () => !sfx.s.sfxOn || sfx.s.volume <= 0.001, getVolume: () => sfx.s.volume, prefer: m.botKey, chance: 0.45 });
         } else if (m.t === "emoji") {
           const item: SeatEmoji = { id: m.id || Math.random().toString(36).slice(2), seat: m.seat, name: m.name || "", emoji: m.emoji };
           const max = m.max === 1 ? 1 : 2;
@@ -214,4 +218,19 @@ function diffSounds(a: TableState | null, b: TableState) {
     }
   }
   if ((b.legal && !a.legal) || (b.stakeLimits && !a.stakeLimits)) sfx.yourTurn();
+}
+
+/** OLL-340 light voice sprinkle on big showdown moments: Pontoon / Five Card Trick / Banker Bust, or your own bust. */
+function sprinkleOnState(a: TableState | null, b: TableState) {
+  if (!a || b.phase !== "showdown" || a.phase === "showdown" || a.roundNo !== b.roundNo) return;
+  const banner = b.summary?.banner || null;
+  const me = b.youSeat >= 0 ? b.seats[b.youSeat] : null;
+  const myBust = !!me && me.hands.some((h) => h.status === "bust" || h.outcome === "bust");
+  const bankerKey = b.seats[b.bankerSeat]?.botKey || b.banker?.botKey;
+  if (banner === "PONTOON!" || banner === "FIVE CARD TRICK!" || banner === "BANKER BUST!") {
+    voiceSprinkle.sprinkle({ isMuted: () => !sfx.s.sfxOn || sfx.s.volume <= 0.001, getVolume: () => sfx.s.volume, prefer: bankerKey });
+  } else if (myBust || banner === "BANKER PONTOON!") {
+    // Karen's "FASCIST!" fits a bust nicely; fall back to whoever is about.
+    voiceSprinkle.sprinkle({ isMuted: () => !sfx.s.sfxOn || sfx.s.volume <= 0.001, getVolume: () => sfx.s.volume, prefer: "karen", chance: 0.7 });
+  }
 }

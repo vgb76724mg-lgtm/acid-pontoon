@@ -48,9 +48,9 @@ export function StakeBar({
           onChange={(e) => setVal(Number(e.target.value))}
         />
       </div>
-      <div className="act-row aoa-next-pulse-soft">
-        <button className="act raise stake-go" data-testid="btn-stake" onClick={() => go(val)}>
-          🪙 STAKE {val} ACID CHIPS
+      <div className="act-row">
+        <button className="act raise stake-go stake-start-pulse" data-testid="btn-stake" onClick={() => go(val)}>
+          ▶ START · STAKE {val}
         </button>
       </div>
     </div>
@@ -113,7 +113,7 @@ export function ActionBar({
         </div>
       )}
 
-      <div className="act-row aoa-next-pulse-soft">
+      <div className="act-row">
         <button
           className="act call twist-btn"
           data-testid="btn-twist"
