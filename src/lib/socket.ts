@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BanterItem, ChatItem, RoomInfo, SeatEmoji, TableState } from "./types";
 import { sfx } from "../audio/sfx";
+import { parodyVoices } from "../additions/parodyVoices";
 import { aoa } from "../audio/aoa";
 import { voiceSprinkle } from "../audio/voiceSprinkle";
 
@@ -66,6 +67,7 @@ export function usePontoon(hello: Hello | null) {
           setRoom(m.room);
           try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
           try { sprinkleOnState(before, m.state); } catch { /* voice sprinkle is optional */ }
+          try { parodyVoices.onState(m.state); } catch { /* additions layer never breaks the table */ }
         } else if (m.t === "chat") {
           setChat((c) => [...c.slice(-40), { from: m.from, text: m.text, at: m.at }]);
         } else if (m.t === "banter") {
@@ -143,13 +145,86 @@ function showHotStreak(name: string, count: number) {
     el = document.createElement("div");
     el.id = "aoa-hot-streak";
     el.setAttribute("data-testid", "hot-streak-badge");
-    el.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:10080;background:linear-gradient(135deg,#ff7a18,#ffd54f);color:#1a1004;font:800 14px/1.1 system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.45);border:2px solid #fff3c4;pointer-events:none;transition:opacity .3s";
+    el.style.cssText = "white-space:nowrap;position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:10080;background:linear-gradient(135deg,#ff7a18,#ffd54f);color:#1a1004;font:800 14px/1.1 system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.45);border:2px solid #fff3c4;pointer-events:none;transition:opacity .3s";
     document.body.appendChild(el);
   }
   el.textContent = `🔥 Hot Streak! ${name} ×${count}`;
   el.style.opacity = "1";
+  placeHotStreak(el); // fault fix 24 Dec 2026: keep it off the Banker's cards
   clearTimeout((el as any)._t);
   (el as any)._t = setTimeout(() => { if (el) el.style.opacity = "0"; }, 2600);
+  // The bottom dock can grow just after the result (result strip / feedback), which shrinks the table and
+  // moves the seats up under the badge. Keep re-placing it while it is showing.
+  const badge = el;
+  clearInterval((badge as any)._iv);
+  const until = Date.now() + 2700;
+  (badge as any)._iv = setInterval(() => {
+    if (Date.now() > until || badge.style.opacity === "0") { clearInterval((badge as any)._iv); return; }
+    placeHotStreak(badge);
+  }, 150);
+}
+
+/** Fault fix 24 Dec 2026 (JS47): on phones the badge sat at top:60px, straight over the Banker's cards.
+ *  Slide it to the spot on the table that covers the least (cards, name plates, totals, tags, ribbons). */
+function placeHotStreak(el: HTMLElement) {
+  el.style.top = "60px"; el.style.bottom = ""; el.style.left = "50%";
+  if (window.innerWidth > 600) return;
+  const tw = document.querySelector<HTMLElement>('[data-testid="pontoon-table"].tall');
+  if (!tw) return;
+  const hr = el.getBoundingClientRect();
+  const h = hr.height || 30, w = hr.width || 190;
+  type Box = { l: number; t: number; r: number; b: number; wt: number };
+  const boxes: Box[] = [];
+  const add = (rc: DOMRect, wt: number) => { if (rc.width && rc.height) boxes.push({ l: rc.left, t: rc.top, r: rc.right, b: rc.bottom, wt }); };
+  const sels: [string, number][] = [
+    [".pcard", 3], [".plate", 3], [".banker-box", 3], [".shop-landlord", 2], [".hand-mini-total", 2], [".total-pill", 2],
+    [".act-tag", 2], [".bet-pill", 2], [".friend-nudge", 1], [".go-blind-pill", 1], [".emoji-fab", 1], [".shop-landlord-bubble", 2],
+    [".stake-pill", 2], [".you-meta", 2], [".chip-stack", 1],
+  ];
+  for (const [sel, wt] of sels) document.querySelectorAll<HTMLElement>(sel).forEach((e) => add(e.getBoundingClientRect(), wt));
+  // WINNER ribbons are ::before pseudo-elements: estimate their box from the computed offsets.
+  document.querySelectorAll<HTMLElement>(".seat.winner, .banker-box.winner").forEach((seat) => {
+    const cs = getComputedStyle(seat, "::before");
+    if (!cs.content || cs.content === "none") return;
+    const sr = seat.getBoundingClientRect();
+    const top = parseFloat(cs.top), bottom = parseFloat(cs.bottom);
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font-size:" + cs.fontSize + ";font-weight:900;padding:" + cs.padding + ";border:" + cs.borderTopWidth + " solid";
+    probe.textContent = (seat.getAttribute("data-win-pill") || cs.content.replace(/^"|"$/g, "") || "WINNER").replace(/^\uD83C\uDFC6\s*/, "");
+    seat.appendChild(probe);
+    const pw = probe.getBoundingClientRect().width + 6, ph = probe.getBoundingClientRect().height + 4;
+    probe.remove();
+    let t: number;
+    if (!isNaN(top)) t = sr.top + top; else if (!isNaN(bottom)) t = sr.bottom - bottom - ph; else return;
+    let l: number;
+    const cl = parseFloat(cs.left), cr = parseFloat(cs.right);
+    if (cs.transform === "none" && !isNaN(cl) && cs.left !== "auto" && (cs.right === "auto" || isNaN(cr) || cl < sr.width / 2)) l = sr.left + cl;
+    else if (cs.transform === "none" && cs.right !== "auto" && !isNaN(cr)) l = sr.right - cr - pw;
+    else l = sr.left + (isNaN(cl) ? sr.width / 2 - pw / 2 : cl);
+    boxes.push({ l, t, r: l + pw, b: t + ph, wt: 3 });
+  });
+  const banker = document.querySelector<HTMLElement>('[data-testid="banker-area"]');
+  const minTop = banker ? banker.getBoundingClientRect().bottom + 4 : tw.getBoundingClientRect().top;
+  const maxBottom = tw.getBoundingClientRect().bottom - 2;
+  const cx = window.innerWidth / 2;
+  let bestT = minTop, bestL = cx - w / 2, bestScore = Infinity;
+  for (let t = minTop; t + h <= maxBottom; t += 2) {
+    for (let l = 4; l + w <= window.innerWidth - 4; l += 3) {
+      const right = l + w;
+      let score = 0;
+      for (const bx of boxes) {
+        const ox = Math.min(right, bx.r) - Math.max(l, bx.l);
+        const oy = Math.min(t + h, bx.b) - Math.max(t, bx.t);
+        if (ox > 0 && oy > 0) score += ox * oy * bx.wt;
+      }
+      // gentle preference for the middle of the felt, centred, when equally clear
+      score += Math.abs(t + h / 2 - (minTop + maxBottom) / 2) * 0.05 + Math.abs(l + w / 2 - cx) * 0.3;
+      if (score < bestScore - 0.01) { bestScore = score; bestT = t; bestL = l; }
+    }
+  }
+  el.style.top = Math.round(bestT) + "px";
+  el.style.left = Math.round(bestL + w / 2) + "px";
+  // el.dataset.dbg = JSON.stringify({ h, w, n: boxes.length, bestScore, minTop, maxBottom, cards: boxes.filter(b=>b.wt===3).map(b=>[b.l,b.t,b.r,b.b].map(Math.round)) });
 }
 
 function countSeatCards(s: TableState): number {

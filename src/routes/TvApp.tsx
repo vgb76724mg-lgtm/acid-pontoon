@@ -10,6 +10,11 @@ import { AudioControls, HouseRulesControls } from "../components/TopBar";
 import { FreeBadge, Logo } from "../components/Badge";
 import { statusText } from "./PlayApp";
 import { sfx } from "../audio/sfx";
+import { AfkLayer, ShotClockDial, type AfkRoom } from "../additions/AfkLayer";
+import { ShopLandlord } from "../additions/ShopLandlord";
+import { AdditionsToggles } from "../additions/AdditionsToggles";
+import { ParodyCaption } from "../additions/ParodyCaption";
+import "../additions/grownup.css";
 
 /** True on portrait or narrow (<=760px) screens, kept live on rotate/resize. */
 function useNarrowTv() {
@@ -59,6 +64,9 @@ export default function TvApp() {
   return (
     <div className="tv" data-testid="tv-screen" data-qr={sideQrVisible ? "side" : bigQrVisible ? "big" : "off"}>
       <div className="tv-main">
+        <ShopLandlord s={state} />
+        <AfkLayer s={state} room={room as AfkRoom} send={host} where="tv" />
+        <ParodyCaption />
         <div className="tv-head">
           <Logo size={28} />
           <FreeBadge />
@@ -119,6 +127,8 @@ export default function TvApp() {
             <input type="checkbox" checked={room.autoDeal} onChange={(e) => host({ t: "autoDeal", on: e.target.checked })} />
             Auto-deal
           </label>
+          <ShotClockDial room={room as AfkRoom} send={host} />
+          <AdditionsToggles />
 
           <HouseRulesControls rules={state.rules} onUpdate={(patch) => host({ t: "settings", ...patch })} />
 

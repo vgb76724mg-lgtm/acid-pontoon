@@ -46,6 +46,12 @@ export function FeedbackPop() {
     window.addEventListener(EVT, on);
     return () => window.removeEventListener(EVT, on);
   }, []);
+  // Additions 24 Dec 2026: the pop-up used to stay over the table for every later round until closed by hand.
+  useEffect(() => {
+    if (!open || thanks || typing || sel) return;
+    const t = setTimeout(() => { isOpen = false; setOpen(false); }, 12000);
+    return () => clearTimeout(t);
+  }, [open, thanks, typing, sel]);
   useEffect(() => {
     if (!thanks) return;
     const t = setTimeout(() => { isOpen = false; setOpen(false); }, 1200);

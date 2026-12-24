@@ -680,6 +680,34 @@ export class PontoonTable {
     return { ok: false, error: "Unknown action" };
   }
 
+  /** Additions 24 Dec 2026: "Bum Deal" — refund every stake from the current round (including stakes already lost on busts) and reset to waiting. */
+  voidRound(): boolean {
+    if (this.phase !== "staking" && this.phase !== "player_turns") return false;
+    for (const p of this.seats) {
+      if (!p || p.seat === this.bankerSeat) continue;
+      for (const h of p.hands) {
+        if (h.settled) {
+          // busted mid-round: the stake already went to the Banker — give it back
+          const lost = h.net < 0 ? -h.net : 0;
+          if (lost > 0) { p.stack += lost; this.addBankerStack(-lost); }
+        } else if (h.stake > 0) {
+          p.stack += h.stake;
+        }
+      }
+      p.hands = [];
+      p.staked = false;
+      p.lastAction = "";
+      p.busted = p.stack <= 0;
+    }
+    this.bankerCards = [];
+    this.summary = null;
+    this.actingSeat = -1;
+    this.actingHandIndex = 0;
+    this.phase = "waiting";
+    if (this.roundNo > 0) this.roundNo--; // the spoiled round doesn't count
+    return true;
+  }
+
   private settleBust(p: SeatPlayer, h: PlayerHand) {
     h.status = "bust";
     for (const c of h.cards) c.faceUp = true;

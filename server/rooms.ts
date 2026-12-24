@@ -81,6 +81,12 @@ class Room {
   // OLL-354: per-player "Go Blind" state, shared with the whole table (playerId -> blind).
   blindIds = new Set<string>();
   pendingLeaving = new Map<string, number>(); // sockets that dropped while waiting -> seat, cleaned at next deal
+  // Additions 24 Dec 2026 (banked 19 Dec): AFK shot clock + "Bum Deal" majority vote. Multiplayer only (2+ real players).
+  shotClockSec = Number(process.env.AP_SHOT_CLOCK_SEC ?? 30);
+  afkTimer: NodeJS.Timeout | null = null; afkKey = ""; afkEndsAt = 0; afkSeat = -1; afkKind: "turn" | "stake" | null = null;
+  missedTurns = new Map<string, number>();
+  sittingOut = new Set<string>();
+  bumVotes = new Set<string>(); bumRound = -1; bumNotice: { text: string; at: number } | null = null;
 
   constructor(code: string, mode: Mode) {
     this.code = code;
@@ -129,7 +135,8 @@ class Room {
         });
       }
       const waitingMe = mid && !!c.playerId && this.lateJoin.has(c.playerId);
-      send(c, { t: "state", room: { ...info, waitingNextRound: waitingMe }, state });
+      if (Array.isArray(state.seats)) state.seats.forEach((sp: any, si: number) => { const tp = this.table.seats[si]; if (sp && tp) sp.sittingOut = this.sittingOut.has(tp.id); });
+      send(c, { t: "state", room: { ...info, waitingNextRound: waitingMe, isHost: c.isHost, ...this.afkMeta(c) }, state });
     }
   }
 
@@ -248,6 +255,7 @@ class Room {
   }
 
   scheduleNext() {
+    this.autoActSitOuts(); // additions: sat-out players are auto-played so the table never waits on them
     if (this.botTimer) { clearTimeout(this.botTimer); this.botTimer = null; }
     if (this.dealTimer) { clearTimeout(this.dealTimer); this.dealTimer = null; }
 
@@ -256,6 +264,7 @@ class Room {
         (p) => p && p.isBot && p.seat !== this.table.bankerSeat && p.hands.length > 0 && !p.staked,
       );
       if (botToStake >= 0) {
+        this.scheduleAfk();
         this.botTimer = setTimeout(() => {
           const amt = decideBotStake(this.table, botToStake);
           if (amt > 0) this.table.placeStake(botToStake, amt);
@@ -263,7 +272,7 @@ class Room {
           if (this.table.phase === "showdown") this.maybeShowdownQuip();
           this.scheduleNext();
         }, Math.min(BOT_DELAY, 350));
-      }
+      } else this.scheduleAfk();
       return;
     }
 
@@ -271,6 +280,7 @@ class Room {
       const actSeat = this.table.actingSeat;
       const actor = actSeat >= 0 ? this.table.seats[actSeat] : null;
       if (actor?.isBot) {
+        this.scheduleAfk();
         this.botTimer = setTimeout(() => {
           const mv = decideBotAction(this.table, actSeat);
           if (mv) this.table.act(actSeat, mv.action, mv.amount);
@@ -278,7 +288,7 @@ class Room {
           if (this.table.phase === "showdown") this.maybeShowdownQuip();
           this.scheduleNext();
         }, BOT_DELAY);
-      }
+      } else this.scheduleAfk();
       return;
     }
 
@@ -288,6 +298,175 @@ class Room {
         this.dealTimer = setTimeout(() => this.startRound(), DEAL_DELAY);
       }
     }
+    this.scheduleAfk();
+  }
+
+  // ---------- Additions 24 Dec 2026: AFK shot clock + Bum Deal vote ----------
+  realPlayers() { return this.table.seats.filter((p) => p && !p.isBot) as NonNullable<(typeof this.table.seats)[number]>[]; }
+  connectedHumanIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const c of this.clients) if (c.role === "player" && c.playerId && this.seatOf(c.playerId) >= 0) ids.add(c.playerId);
+    return ids;
+  }
+  multiHuman() { return this.connectedHumanIds().size >= 2; }
+  roundLive() { return this.table.phase === "staking" || this.table.phase === "player_turns"; }
+  voters() {
+    const ids = this.connectedHumanIds();
+    return this.realPlayers().filter((p) => ids.has(p.id) && !this.lateJoin.has(p.id));
+  }
+
+  afkMeta(c: Client) {
+    const t = this.table;
+    const voters = this.voters();
+    const needed = Math.max(2, Math.ceil((voters.length * 2) / 3));
+    const waiting = t.phase === "staking" ? t.seats.filter((p) => p && p.seat !== t.bankerSeat && p.hands.length > 0 && !p.staked && !p.isBot).map((p) => p!.name) : [];
+    return {
+      shotClockSec: this.shotClockSec,
+      shotEndsAt: this.afkTimer ? this.afkEndsAt : 0,
+      shotSeat: this.afkTimer ? this.afkSeat : -1,
+      shotKind: this.afkTimer ? this.afkKind : null,
+      stakeWaiting: waiting,
+      multiHuman: this.multiHuman(),
+      youSittingOut: !!c.playerId && this.sittingOut.has(c.playerId),
+      bumDeal: {
+        open: this.multiHuman() && this.roundLive(),
+        votes: this.bumRound === t.roundNo ? [...this.bumVotes].filter((id) => voters.some((p) => p.id === id)).length : 0,
+        needed,
+        youVoted: this.bumRound === t.roundNo && !!c.playerId && this.bumVotes.has(c.playerId),
+      },
+      bumNotice: this.bumNotice && Date.now() - this.bumNotice.at < 6000 ? this.bumNotice.text : null,
+    };
+  }
+
+  /** Auto-play for players who sat out after 2 missed turns (minimum stake, stick when allowed, otherwise twist). */
+  autoActSitOuts() {
+    const t = this.table;
+    if (!this.sittingOut.size) return;
+    if (t.phase === "staking") {
+      for (const p of t.seats) {
+        if (p && !p.isBot && this.sittingOut.has(p.id) && p.seat !== t.bankerSeat && p.hands.length > 0 && !p.staked) {
+          const lim = t.stakeLimits(p.seat);
+          if (lim) t.placeStake(p.seat, lim.minStake);
+        }
+      }
+    }
+    let guard = 0;
+    while (t.phase === "player_turns" && t.actingSeat >= 0 && guard++ < 12) {
+      const p = t.seats[t.actingSeat];
+      if (!p || p.isBot || !this.sittingOut.has(p.id)) break;
+      this.autoPlaySeat(t.actingSeat);
+    }
+  }
+
+  /** Safe auto action: stick if allowed, else twist, else stick-equivalent fallback. */
+  autoPlaySeat(seat: number): string {
+    const t = this.table;
+    let guard = 0;
+    let did = "";
+    while (t.phase === "player_turns" && t.actingSeat === seat && guard++ < 6) {
+      const L = t.legalActions(seat);
+      if (!L) break;
+      if (L.canStick) { t.act(seat, "stick"); did = "stick"; break; }
+      if (L.canTwist) { t.act(seat, "twist"); did = did || "twist"; continue; }
+      break;
+    }
+    return did || "stick";
+  }
+
+  scheduleAfk() {
+    const t = this.table;
+    const ids = this.connectedHumanIds();
+    let active = false; let key = ""; let seat = -1; let kind: "turn" | "stake" | null = null;
+    if (this.shotClockSec > 0 && this.multiHuman() && this.roundLive()) {
+      if (t.phase === "player_turns") {
+        const p = t.actingSeat >= 0 ? t.seats[t.actingSeat] : null;
+        if (p && !p.isBot && ids.has(p.id) && !this.sittingOut.has(p.id)) {
+          active = true; seat = t.actingSeat; kind = "turn";
+          const h = p.hands[t.actingHandIndex];
+          key = "T:" + t.roundNo + ":" + seat + ":" + t.actingHandIndex + ":" + (h ? h.cards.length : 0) + ":" + p.lastAction;
+        }
+      } else if (t.phase === "staking") {
+        const waiting = t.seats.filter((p) => p && !p.isBot && ids.has(p.id) && !this.sittingOut.has(p.id) && p.seat !== t.bankerSeat && p.hands.length > 0 && !p.staked);
+        if (waiting.length) {
+          active = true; kind = "stake"; seat = waiting.length === 1 ? waiting[0]!.seat : -1;
+          key = "S:" + t.roundNo + ":" + waiting.map((p) => p!.id).sort().join(",");
+        }
+      }
+    }
+    if (!active) {
+      const was = !!this.afkTimer;
+      if (this.afkTimer) { clearTimeout(this.afkTimer); this.afkTimer = null; }
+      this.afkKey = ""; this.afkKind = null;
+      if (was) this.broadcast(); // clear the clock from every screen (e.g. at showdown)
+      return;
+    }
+    if (this.afkTimer && key === this.afkKey) return;
+    if (this.afkTimer) clearTimeout(this.afkTimer);
+    this.afkKey = key; this.afkSeat = seat; this.afkKind = kind;
+    const ms = this.shotClockSec * 1000;
+    this.afkEndsAt = Date.now() + ms;
+    const round = t.roundNo;
+    const startKey = key;
+    this.afkTimer = setTimeout(() => {
+      this.afkTimer = null;
+      if (t.roundNo !== round || !this.roundLive()) { this.scheduleAfk(); return; }
+      const missedIds: string[] = [];
+      if (startKey.startsWith("S:") && t.phase === "staking") {
+        for (const p of t.seats) {
+          if (p && !p.isBot && ids.has(p.id) && p.seat !== t.bankerSeat && p.hands.length > 0 && !p.staked) {
+            const lim = t.stakeLimits(p.seat);
+            if (lim) { t.placeStake(p.seat, lim.minStake); missedIds.push(p.id); this.broadcastAll({ t: "chat", from: "Banker", text: p.name + " ran out of time — minimum stake " + lim.minStake + " placed.", at: Date.now() }); }
+          }
+        }
+      } else if (startKey.startsWith("T:") && t.phase === "player_turns" && t.actingSeat === seat) {
+        const p = t.seats[seat]!;
+        const what = this.autoPlaySeat(seat);
+        missedIds.push(p.id);
+        this.broadcastAll({ t: "chat", from: "Banker", text: p.name + " ran out of time — auto-" + what + ".", at: Date.now() });
+      }
+      for (const id of missedIds) {
+        const m = (this.missedTurns.get(id) || 0) + 1;
+        this.missedTurns.set(id, m);
+        if (m >= 2 && !this.sittingOut.has(id)) {
+          this.sittingOut.add(id);
+          const si = this.seatOf(id);
+          this.broadcastAll({ t: "chat", from: "Banker", text: (t.seats[si]?.name || "A player") + " sat out after 2 missed turns. Tap I'm back to rejoin.", at: Date.now() });
+        }
+      }
+      this.afkKey = "";
+      this.broadcast();
+      if (t.phase === "showdown") this.maybeShowdownQuip();
+      this.scheduleNext();
+    }, ms);
+    this.afkTimer.unref?.();
+    this.broadcast();
+  }
+
+  bumDealVote(c: Client, seat: number) {
+    const t = this.table;
+    if (seat < 0 || !c.playerId) return;
+    const me = t.seats[seat];
+    if (!me || me.isBot) return;
+    if (!this.multiHuman() || !this.roundLive()) return send(c, { t: "error", error: "Bum Deal is for tables with 2+ real players during a round" });
+    if (this.bumRound !== t.roundNo) { this.bumVotes.clear(); this.bumRound = t.roundNo; }
+    if (this.bumVotes.has(c.playerId)) this.bumVotes.delete(c.playerId); else this.bumVotes.add(c.playerId);
+    const voters = this.voters();
+    const votes = [...this.bumVotes].filter((id) => voters.some((p) => p.id === id)).length;
+    const needed = Math.max(2, Math.ceil((voters.length * 2) / 3));
+    if (votes >= needed) {
+      this.clearTimers();
+      if (this.afkTimer) { clearTimeout(this.afkTimer); this.afkTimer = null; }
+      if (t.voidRound()) {
+        this.bumNotice = { text: "🤢 Bum Deal! Stakes refunded — redealing.", at: Date.now() };
+        this.broadcastAll({ t: "chat", from: "Banker", text: "Bum Deal voted (" + votes + "/" + voters.length + "). All stakes refunded, redealing.", at: Date.now() });
+        this.bumVotes.clear();
+        this.dealTimer = setTimeout(() => this.startRound(), 2500);
+        this.dealTimer.unref?.();
+      }
+    } else if (this.bumVotes.has(c.playerId)) {
+      this.broadcastAll({ t: "chat", from: "Banker", text: me.name + " calls Bum Deal (" + votes + "/" + needed + " votes).", at: Date.now() });
+    }
+    this.broadcast();
   }
 
   handle(c: Client, msg: Record<string, unknown>) {
@@ -333,9 +512,14 @@ class Room {
       if (typeof msg.allowSplit === "boolean") this.table.rules.allowSplit = msg.allowSplit;
       if (typeof msg.allowBuyFifthCard === "boolean") this.table.rules.allowBuyFifthCard = msg.allowBuyFifthCard;
       if (typeof msg.rotateBanker === "boolean") this.table.rules.rotateBanker = msg.rotateBanker;
+      if (Number.isInteger(msg.shotClockSec) && (msg.shotClockSec as number) >= 0 && (msg.shotClockSec as number) <= 120) { this.shotClockSec = msg.shotClockSec as number; this.afkKey = ""; }
       this.broadcast();
+      this.scheduleAfk();
       return;
     }
+    if ((t === "stake" || t === "act") && c.playerId) { this.missedTurns.delete(c.playerId); }
+    if (t === "bumDealVote") { this.bumDealVote(c, seat); return; }
+    if (t === "sitIn" && c.playerId) { this.sittingOut.delete(c.playerId); this.missedTurns.delete(c.playerId); this.broadcast(); this.scheduleNext(); return; }
     if (t === "stake" && seat >= 0) {
       const r = this.table.placeStake(seat, Number(msg.amount || 0));
       if (!r.ok) {
@@ -416,6 +600,7 @@ class Room {
     this.clients.delete(c);
     if (c.role === "player" && c.playerId) {
       const s = this.seatOf(c.playerId);
+      this.sittingOut.delete(c.playerId); this.missedTurns.delete(c.playerId); this.bumVotes.delete(c.playerId);
       if (s >= 0 && this.lateJoin.has(c.playerId) && this.midRound()) this.pendingLeaving.set(c.playerId, s); // waiting friend: tidy at next deal
       else if (s >= 0) this.table.removeSeat(s);
       this.broadcast();

@@ -1,0 +1,52 @@
+// Perpoker additions (24 Dec 2026, JS47) — "Brass Rail Rag": ORIGINAL studio ragtime recording.
+// Synthesised from scratch by our own script (ragtime.py: additive piano, upright bass, brushes). No samples or borrowed recordings.
+// Separate layer from the browser piano loop in sfx.ts: while this layer is on, sfx.startMusic() stands down
+// (flag window.__studioRagtimeOn); switching this layer off brings the browser loop back. Follows sound on/off, music on/off and volume.
+import { sfx } from "../audio/sfx";
+
+const SRC = "/audio/music/brass_rail_rag.mp3";
+const KEY = "pf_studio_ragtime_v1";
+const LEVEL = 0.45; // background level under the voices and chips
+
+class StudioRagtime {
+  on = true;
+  listeners = new Set<() => void>();
+  private el: HTMLAudioElement | null = null;
+  private unlocked = false;
+  playing = false; // test hook
+
+  constructor() {
+    if (typeof window === "undefined") return;
+    try { const v = localStorage.getItem(KEY); if (v === "0") this.on = false; } catch { /* */ }
+    this.flag();
+    const unlock = () => { this.unlocked = true; this.sync(); };
+    window.addEventListener("pointerdown", unlock, { passive: true, capture: true });
+    window.addEventListener("touchend", unlock, { passive: true, capture: true });
+    window.addEventListener("keydown", unlock, { capture: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.el?.pause(); else this.sync(); });
+    sfx.subscribe(() => this.sync());
+  }
+  private flag() { (window as any).__studioRagtimeOn = this.on; if (this.on) sfx.stopMusic(); }
+  subscribe(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
+  set(on: boolean) {
+    this.on = on;
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* */ }
+    this.flag();
+    if (!on) sfx.set({});
+    this.sync();
+    this.listeners.forEach((l) => l());
+  }
+  sync() {
+    if (typeof Audio === "undefined") return;
+    const audible = this.on && this.unlocked && sfx.s.sfxOn && sfx.s.musicOn && sfx.s.volume > 0.001 && !document.hidden;
+    if (this.on && sfx.musicTimer) sfx.stopMusic();
+    if (!audible) { if (this.el && !this.el.paused) this.el.pause(); this.playing = false; return; }
+    if (!this.el) { this.el = new Audio(SRC); this.el.loop = true; this.el.preload = "auto"; }
+    this.el.volume = Math.max(0, Math.min(1, sfx.s.volume * LEVEL));
+    if (this.el.paused) this.el.play().then(() => { this.playing = true; }).catch(() => { /* autoplay blocked until next tap */ });
+    else this.playing = true;
+  }
+}
+
+export const studioRagtime = new StudioRagtime();
+if (typeof window !== "undefined") (window as any).__studioRagtime = studioRagtime;

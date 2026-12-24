@@ -5,6 +5,7 @@ import type { PontoonFx } from "../lib/showdownFx";
 import { Avatar } from "./Avatar";
 import { CrownBear, FeltWatermark, PinUK, PinUS } from "./Decor";
 import { pontoonFx, pontoonCallouts, seatPill, shortLabel } from "../lib/showdownFx";
+import { SeatChipStack } from "../additions/chipStacks";
 
 type Pos = { left: string; top: string };
 // v2 oval layout (Texas Hold'em style, like Perpoker Face): seats are spread round the rim,
@@ -115,7 +116,7 @@ export function PontoonTableView({
             <div className="banker-meta">
               <span className="banker-tag">👑 BANKER</span>
               <span className="banker-name">{s.banker.name}</span>
-              {!tall && <span className="banker-chips">{s.banker.stack.toLocaleString()} Acid Chips</span>}
+              {!tall && <span className="banker-chips-row"><SeatChipStack amount={s.banker.stack} size={big ? "md" : "sm"} /><span className="banker-chips">{s.banker.stack.toLocaleString()} Acid Chips</span></span>}
             </div>
           </div>
           <div className="banker-cards" data-testid="banker-cards">
@@ -258,7 +259,7 @@ function SeatBox({
             {isYou && p.name.trim().toLowerCase() !== "you" ? " (You)" : ""}
             {p.isBanker ? " 👑" : ""}
           </div>
-          <div className="stack">{p.stack.toLocaleString()}</div>
+          <div className="stack">{!p.busted && <SeatChipStack amount={p.stack} size={big ? "lg" : isYou ? "md" : "sm"} hero={isYou} />}{p.busted ? "BUSTED" : p.stack.toLocaleString()}</div>
         </div>
         {seatBlind && (
           <div className={"seat-blind-badge" + (isYou ? " own" : "")} data-testid={"blind-badge-" + idx}>🙈 BLIND</div>

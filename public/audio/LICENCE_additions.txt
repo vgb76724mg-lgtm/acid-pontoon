@@ -1,0 +1,13 @@
+Acid Pontoon — additions audio licence record (24 Dec 2026, JS47)
+
+brass_rail_rag.mp3  ("Brass Rail Rag", studio ragtime, 51 s loop)
+  Source: ORIGINAL composition, synthesised from scratch by our own script (ragtime.py:
+  additive piano, upright bass, brushes). No samples and no borrowed recordings.
+  Made for the Perpoker Face additions on 24 Dec 2026 and reused here unchanged.
+  Licence: original work by JS47 — free to use in this project.
+
+parody/seventeen.mp3, parody/tired_winning_1..3.mp3
+  Source: 100% original satirical parody TTS clips (same recipe as our bingo Ball 17 test),
+  made for the Perpoker Face additions on 24 Dec 2026 and reused here unchanged.
+  No real person's recording, no TV-broadcast audio.
+  Licence: original work by JS47 — free to use in this project.

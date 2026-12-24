@@ -1,0 +1,118 @@
+/* Acid Pontoon additions (24 Dec 2026, JS47) — grown-up baize, brass & mahogany polish + chip stacks, landlord,
+   AFK / Bum Deal, parody caption. Same look as the Perpoker Face additions. Separate layer: delete the
+   "../additions/grownup.css" imports to drop the look. Card faces untouched (cast deck shelved 24 Dec 2026). */
+
+/* ---- Grown-up lounge room ---- */
+body { background:
+  radial-gradient(ellipse at 50% -10%, rgba(255, 196, 110, .16), transparent 55%),
+  radial-gradient(ellipse at 50% 40%, #1a2a22 0%, #0d1512 55%, #070a09 100%) !important; }
+.topbar, .hand-head, .tv-head { background: linear-gradient(180deg, #2a1a10, #140c07) !important; border-bottom: 1px solid #c9a24e88 !important; }
+.dock { background: linear-gradient(180deg, #1c110a, #0d0805) !important; border-top: 1px solid #c9a24e77 !important; }
+.logo, .banker-name, .plate .name { font-family: Georgia, 'Times New Roman', serif; }
+
+/* ---- Mahogany rail with brass inlay (the Pontoon oval's rail carries the felt) ---- */
+.table-wrap .rail {
+  background: radial-gradient(ellipse at 50% 38%, #1f6b45 0%, #135234 48%, #0a3522 78%, #072517 100%) !important;
+  border: 14px solid #4a2412 !important;
+  box-shadow:
+    inset 0 0 60px rgba(0,0,0,.65),
+    inset 0 0 0 2px rgba(212, 175, 95, .55),
+    0 0 0 1.5px #2e1509,
+    0 0 0 3.5px #c9a24e,
+    0 0 0 5px #6e4d1c,
+    0 22px 50px rgba(0,0,0,.8) !important;
+}
+.table-wrap .rail::after { /* mahogany grain */
+  content: ""; position: absolute; inset: -14px; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(100deg, rgba(255,190,120,.07) 0 3px, rgba(0,0,0,.12) 3px 7px, rgba(120,60,25,.06) 7px 12px);
+  -webkit-mask: radial-gradient(ellipse at 50% 50%, transparent 0 calc(100% - 15px), #000 calc(100% - 14px));
+          mask: radial-gradient(ellipse at 50% 50%, transparent 0 calc(100% - 15px), #000 calc(100% - 14px));
+}
+.table-wrap .felt { border-color: rgba(212, 175, 95, .28) !important; }
+@media (max-width: 600px) {
+  .table-wrap.tall .rail { border-width: 10px !important; box-shadow:
+    inset 0 0 40px rgba(0,0,0,.65), inset 0 0 0 1.5px rgba(212, 175, 95, .55),
+    0 0 0 1px #2e1509, 0 0 0 2.5px #c9a24e, 0 0 0 3.5px #6e4d1c, 0 14px 34px rgba(0,0,0,.8) !important; }
+  .table-wrap.tall .rail::after { inset: -10px;
+    -webkit-mask: radial-gradient(ellipse at 50% 50%, transparent 0 calc(100% - 11px), #000 calc(100% - 10px));
+            mask: radial-gradient(ellipse at 50% 50%, transparent 0 calc(100% - 11px), #000 calc(100% - 10px)); }
+}
+
+/* ---- Seat plates & banker box: dark leather with brass edge ---- */
+.plate { background: linear-gradient(180deg, #1d1712, #0e0b08) !important; border: 1.5px solid #b8923f !important; box-shadow: 0 3px 10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,220,150,.18) !important; }
+.seat.acting .plate { box-shadow: 0 0 0 2px #f1d27a, 0 0 18px rgba(241, 210, 122, .55) !important; }
+.banker-anchor .banker-box { background: linear-gradient(180deg, rgba(34,24,16,.94), rgba(14,10,7,.94)) !important; border: 1.5px solid #c9a24e !important; box-shadow: 0 6px 18px #0009, inset 0 1px 0 rgba(255,220,150,.18) !important; }
+.banker-tag { font-family: Georgia, 'Times New Roman', serif; letter-spacing: 1px; }
+.plate .stack, .banker-chips-row { display: flex; align-items: flex-end; gap: 3px; }
+
+/* ---- Seat chip stacks ---- */
+.seat-chips { position: relative; display: inline-flex; align-items: flex-end; gap: 1px; height: 18px; transition: transform .3s; flex: none; }
+.seat-chip-col { position: relative; display: inline-block; width: 11px; height: 100%; }
+.seat-chip { position: absolute; left: 0; width: 11px; height: 4.5px; border-radius: 50%; border: 1px dashed; box-shadow: 0 1px 0 rgba(0,0,0,.6); box-sizing: border-box; }
+.seat-chips.sz-md { height: 24px; }
+.seat-chips.sz-md .seat-chip-col, .seat-chips.sz-md .seat-chip { width: 14px; }
+.seat-chips.sz-md .seat-chip { height: 5.5px; }
+.seat-chips.sz-lg { height: 34px; }
+.seat-chips.sz-lg .seat-chip-col, .seat-chips.sz-lg .seat-chip { width: 22px; }
+.seat-chips.sz-lg .seat-chip { height: 8px; border-width: 1.5px; }
+.seat-chips.ch-up { animation: chipGrow .8s ease-out; }
+.seat-chips.ch-down { animation: chipShrink .8s ease-out; }
+@keyframes chipGrow { 0% { transform: translateY(3px) scale(.85); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+@keyframes chipShrink { 0% { transform: translateY(-3px) scale(1.1); filter: brightness(.7); } 100% { transform: none; filter: none; } }
+.hand-stack-chips { display: inline-flex; align-items: flex-end; margin-right: 4px; vertical-align: bottom; }
+@media (max-width: 600px) { .table-wrap.tall .seat:not(.you) .seat-chips { height: 15px; } .table-wrap.tall .seat:not(.you) .seat-chip-col { width: 9px; } .table-wrap.tall .seat:not(.you) .seat-chip { width: 9px; height: 4px; } }
+
+/* ---- Landlord / shopkeeper ---- */
+.shop-landlord { position: absolute; z-index: 5; cursor: pointer; text-align: center; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); user-select: none; }
+.shop-landlord svg { display: block; transition: transform .25s; }
+.shop-landlord.mood-gasp svg { animation: slGasp .5s ease-out; }
+@keyframes slGasp { 0% { transform: scale(1); } 40% { transform: scale(1.12) rotate(-3deg); } 100% { transform: scale(1); } }
+.shop-landlord-tag { font: 700 10px Georgia, serif; color: #e6c98a; letter-spacing: .5px; margin-top: -4px; text-shadow: 0 1px 2px #000; }
+.shop-landlord-bubble { position: absolute; left: 60%; bottom: 92%; white-space: nowrap; background: #fff8e6; color: #2a1a10; border: 2px solid #b8923f; border-radius: 12px; padding: 4px 9px; font: 700 12px system-ui, sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,.5); z-index: 6; }
+.stage > .shop-landlord { left: 4px; top: 30px; }
+.tv .shop-landlord { left: 12px; bottom: 26px; }
+.hand .shop-landlord { right: 4px; left: auto; top: 44px; }
+@media (max-width: 600px) {
+  .stage > .shop-landlord { left: 4px; top: 30px; }
+  .shop-landlord-bubble { font-size: 11px; left: 40%; }
+}
+
+/* ---- AFK shot clock + Bum Deal ---- */
+.afk-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+.afk-hand { position: fixed; }
+.shot-clock { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); pointer-events: none; background: rgba(10, 8, 6, .9); color: #f6e7bf; border: 1.5px solid #c9a24e; border-radius: 999px; padding: 3px 12px; font: 700 13px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.6); }
+.shot-clock.mine { border-color: #ffe082; }
+.shot-clock.urgent { border-color: #ff5252; color: #ff8a80; animation: shotPulse .8s infinite alternate; }
+@keyframes shotPulse { from { box-shadow: 0 0 0 0 rgba(255,82,82,.6); } to { box-shadow: 0 0 0 6px rgba(255,82,82,0); } }
+.bum-deal-btn, .sit-in-btn { pointer-events: auto; position: absolute; right: 6px; top: 4px; background: linear-gradient(180deg, #3a2416, #1d110a); color: #f6e7bf; border: 1.5px solid #c9a24e; border-radius: 999px; padding: 5px 10px; font: 800 12px system-ui, sans-serif; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+.bum-deal-btn.voted { background: #5d4037; color: #fff; }
+.sit-in-btn { top: 36px; border-color: #ffe082; }
+.afk-hand .bum-deal-btn { top: 92px; }
+.bum-deal-tv, .bum-notice { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); background: rgba(10,8,6,.9); color: #f6e7bf; border: 1.5px solid #c9a24e; border-radius: 12px; padding: 5px 14px; font: 800 15px system-ui, sans-serif; white-space: nowrap; }
+.bum-notice { top: 66px; font-size: 14px; }
+.shot-clock-dial { flex-wrap: wrap; gap: 6px; }
+
+/* ---- Parody caption ---- */
+.parody-caption { position: fixed; left: 50%; top: calc(52px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 40; background: rgba(10,8,6,.92); color: #ffe9a8; border: 1.5px solid #c9a24e; border-radius: 999px; padding: 4px 12px; font: 800 13px Georgia, serif; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.6); pointer-events: none; animation: fbIn .25s ease-out; }
+
+/* Additions fix: the + Friend nudge sat on top of the Landlord on phones — move it to the right edge. */
+@media (max-width: 600px) {
+  .friend-nudge.invite-friend-btn { left: auto !important; right: 6px !important; }
+}
+
+
+/* Additions fix (test play 24 Dec 2026): on the phone hand screen the shot clock covered the title and
+   Bum Deal covered the Banker's cards. Drop both just under the hand header. */
+.afk-hand .shot-clock { top: calc(92px + env(safe-area-inset-top, 0px)); }
+.afk-hand .bum-deal-btn { top: calc(92px + env(safe-area-inset-top, 0px)); right: 6px; }
+.afk-hand .sit-in-btn { top: calc(126px + env(safe-area-inset-top, 0px)); }
+.afk-hand .bum-notice { top: calc(126px + env(safe-area-inset-top, 0px)); }
+.afk-hand .bum-deal-btn { right: auto; left: 6px; top: calc(88px + env(safe-area-inset-top, 0px)); }
+.afk-hand .bum-deal-btn { top: calc(124px + env(safe-area-inset-top, 0px)); }
+.afk-hand .sit-in-btn { top: calc(158px + env(safe-area-inset-top, 0px)); left: 6px; right: auto; }
+
+/* Fault fix 24 Dec 2026 (JS47): on the phone hand screen the shot clock sat on the Banker strip and its
+   face-down card. Tuck the clock into the free-play badge row, which is otherwise empty at the sides. */
+@media (max-width: 600px) {
+  .afk-hand .shot-clock { top: calc(156px + env(safe-area-inset-top, 0px)); }
+}

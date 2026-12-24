@@ -12,6 +12,11 @@ import { sfx } from "../audio/sfx";
 import { InviteFriendButton } from "../components/InviteFriend";
 import { pontoonCallouts } from "../lib/showdownFx";
 import { FeedbackPop, noteHandFinished } from "../components/FeedbackPop";
+import { AfkLayer, ShotClockDial, type AfkRoom } from "../additions/AfkLayer";
+import { ShopLandlord } from "../additions/ShopLandlord";
+import { AdditionsToggles } from "../additions/AdditionsToggles";
+import { ParodyCaption } from "../additions/ParodyCaption";
+import "../additions/grownup.css";
 
 export function statusText(s: TableState): string {
   if (s.phase === "waiting") return "Ready to deal — press Start Round!";
@@ -186,11 +191,16 @@ function SoloTable({ hello }: { hello: Hello }) {
             <input type="checkbox" checked={room.autoDeal} onChange={(e) => send({ t: "autoDeal", on: e.target.checked })} />
             Auto-deal next round
           </label>
+          <ShotClockDial room={room as AfkRoom} send={send} canChange={(room as AfkRoom).isHost !== false} />
+          <AdditionsToggles />
         </div>
       )}
 
       <main className="stage">
         <PontoonTableView s={state} banter={banter} emojis={emojis} heroBlind={localBlind} onHeroUnblind={() => setGoBlind(false)} />
+        <ShopLandlord s={state} compact />
+        <AfkLayer s={state} room={room as AfkRoom} send={send} where="play" />
+        <ParodyCaption />
         {/* emoji button lives inside the stage so it always floats above the bottom control dock */}
         <EmojiFab send={send} enabled={room.emojiOn !== false && state.youSeat >= 0} blindPill={state.youSeat >= 0 ? { on: localBlind, onToggle: () => setGoBlind((b) => !b) } : null} />
       <InviteFriendButton game="Acid Pontoon" getUrl={() => location.origin + "/play?room=" + room.code + "&invite=1"} className="friend-nudge" label="+ Friend" testId="btn-friend-nudge" />
@@ -219,9 +229,9 @@ function SoloTable({ hello }: { hello: Hello }) {
             )}
           </div>
         )}
+        <FeedbackPop />
       </footer>
 
-      <FeedbackPop />
       {editProf && <ProfileEditor value={prof} name={me?.name || "You"} onChange={applyProfile} onClose={() => setEditProf(false)} />}
       {error && <div className="toast">{error}</div>}
     </div>

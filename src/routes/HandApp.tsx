@@ -8,6 +8,10 @@ import { EmoteBar } from "../components/Chat";
 import { FreeBadge, Logo } from "../components/Badge";
 import { sfx } from "../audio/sfx";
 import { statusText } from "./PlayApp";
+import { AfkLayer, type AfkRoom } from "../additions/AfkLayer";
+import { SeatChipStack } from "../additions/chipStacks";
+import { ParodyCaption } from "../additions/ParodyCaption";
+import "../additions/grownup.css";
 import { EmojiFab } from "../components/EmojiFab";
 import { ProfileEditor, ProfileBadge, loadProfile, saveProfile, profileToAvatar, type Profile } from "../components/ProfilePic";
 import { pontoonFx, shortLabel } from "../lib/showdownFx";
@@ -185,6 +189,8 @@ function Hand({ hello }: { hello: Hello }) {
 
   return (
     <div className={"hand" + (myTurn ? " my-turn" : "")} data-testid="hand-screen">
+      <AfkLayer s={state} room={room as AfkRoom} send={send} where="hand" />
+      <ParodyCaption />
       <div className="hand-head">
         <Logo size={15} />
         <span className="code-chip">Room {room.code}</span>
@@ -311,7 +317,7 @@ function Hand({ hello }: { hello: Hello }) {
 
       {/* Live stack, total & stake bar */}
       <div className="hand-info">
-        <span>Acid Chips <b data-testid="my-stack">{me ? me.stack.toLocaleString() : "—"}</b></span>
+        <span><span className="hand-stack-chips">{me && !me.busted && <SeatChipStack amount={me.stack} size="md" hero />}</span>Acid Chips <b data-testid="my-stack">{me ? me.stack.toLocaleString() : "—"}</b></span>
         <span className="hint" data-testid="hand-hint">
           {localBlind ? "🙈 Playing Blind" : allRevealed && curHand?.evalLabel ? curHand.evalLabel : curHand ? "Hand hidden" : ""}
         </span>
