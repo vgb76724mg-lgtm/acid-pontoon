@@ -5,6 +5,7 @@ import { WebSocketServer } from "ws";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
+import { speedStatic, keepMediaCache } from "./speedStatic.js";
 import { attach, roomCount } from "./rooms.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -37,7 +38,8 @@ app.get("/api/feedback", (_q, res) => {
   for (const v of feedbackVotes) summary[v.mood] = (summary[v.mood] || 0) + 1;
   res.set("Cache-Control", "no-store").json({ count: feedbackVotes.length, summary, recent: feedbackVotes.slice(-50).reverse() });
 });
-app.use(express.static(dist, { index: false, maxAge: "1h" }));
+app.use(speedStatic([dist, path.resolve(process.cwd(), "public")])); // lighter WebP avatars + 1-day image/audio cache (JS47)
+app.use(express.static(dist, { index: false, maxAge: "1h", setHeaders: keepMediaCache }));
 app.get(["/", "/play", "/tv", "/hand"], (_req, res) => {
   res.sendFile(path.join(dist, "index.html"));
 });
