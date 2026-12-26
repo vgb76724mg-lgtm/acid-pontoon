@@ -892,3 +892,29 @@ html, body { max-width: 100vw; overflow-x: hidden; }
   .dock .fb-pop .fb-mood .e{font-size:15px}
   .dock .fb-pop.typing,.dock .fb-pop:focus-within{position:fixed;left:50%;right:auto;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:calc(100vw - 20px);max-width:350px;z-index:2147483000}
 }
+
+/* 1-tap Pub Table House Bots (JS47) */
+.pub-bot-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:4px 6px;z-index:20}
+.pub-bot-bar .pub-fill,.lobby .lobby-pub-fill{background:linear-gradient(#ffd54f,#ffb300);color:#2b1a10;border:2px solid #7a5200;font-weight:800}
+.lobby .lobby-pub-fill{width:100%;margin-top:8px}
+.pub-bot-bar .pub-fill:disabled,.pub-bot-bar .preset:disabled{opacity:.45}
+.pub-bot-bar .preset{min-height:34px;padding:5px 10px;font-weight:700}
+.pub-bot-bar.compact .pub-fill{font-size:13px;padding:6px 10px;min-height:36px}
+.pub-count{font-size:12px;font-weight:700;color:#ffe082}
+.pub-owner{margin-top:10px;padding-top:8px;border-top:1px solid #ffffff33}
+.pub-owner h4{margin:0 0 6px;font-size:14px}
+.pub-owner .pin-in{width:80px;font-size:16px;padding:6px;border-radius:8px}
+.avatar.pub-avatar{padding:0;border:3px solid #ffd54f;box-shadow:0 0 0 2px #5d3a00,0 3px 8px #000a;background:#f6e7c1}
+.avatar.pub-avatar svg{display:block;width:100%;height:100%}
+.pub-seat-bubble{position:absolute;z-index:14;pointer-events:none;max-width:150px;background:#fffdf6;color:#2b1a10;border:2px solid #7a5200;border-radius:12px;padding:4px 8px;font-size:12px;font-weight:800;line-height:1.2;text-align:center;box-shadow:0 3px 8px #0008;white-space:normal}
+.table-wrap.big .pub-seat-bubble{font-size:15px;max-width:190px;padding:6px 10px}
+.seat .pub-seat-bubble{left:50%;bottom:calc(100% + 6px);transform:translateX(-50%)}
+.table-wrap .seat[data-pos="1"] .pub-seat-bubble,.table-wrap .seat[data-pos="2"] .pub-seat-bubble{left:0;transform:none}
+.table-wrap .seat[data-pos="3"] .pub-seat-bubble,.table-wrap .seat[data-pos="4"] .pub-seat-bubble,.table-wrap .seat[data-pos="5"] .pub-seat-bubble{left:auto;right:0;transform:none}
+.table-wrap.tall .pub-seat-bubble{font-size:11px;max-width:112px;padding:3px 6px}
+.table-wrap .seat[data-pos="0"] .pub-seat-bubble{bottom:auto;top:calc(100% + 4px)}
+.pub-bot-bar .preset{white-space:nowrap}
+.pub-bot-bar.compact .preset{font-size:13px;padding:5px 8px}
+/* Keep pub bubbles on their own plate, clear of the screen edge */
+.table-wrap.tall .seat[data-pos="3"] .pub-seat-bubble,.table-wrap.tall .seat[data-pos="4"] .pub-seat-bubble,.table-wrap.tall .seat[data-pos="5"] .pub-seat-bubble{right:2px;max-width:104px}
+.table-wrap.tall .seat[data-pos="1"] .pub-seat-bubble,.table-wrap.tall .seat[data-pos="2"] .pub-seat-bubble{left:2px;max-width:104px}

@@ -3,6 +3,10 @@ import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
 import { PontoonTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType } from "./pontoon/engine.js";
 import { HIGH_ROLLERS, decideBotStake, decideBotAction, pickBankerQuip } from "./pontoon/bots.js";
+import {
+  safePubRoster, isPubBotKey, isReservedBotName, pubRegular, pickPubLine, decidePubStake, decidePubAction,
+  PUB_PACE_MS, PUB_BANTER_MS, OWNER_PIN, type PubPace, type PubLineKind,
+} from "./pontoon/pubBots.js";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const BOT_DELAY = Number(process.env.AP_BOT_DELAY_MS || 750);
@@ -87,6 +91,12 @@ class Room {
   missedTurns = new Map<string, number>();
   sittingOut = new Set<string>();
   bumVotes = new Set<string>(); bumRound = -1; bumNotice: { text: string; at: number } | null = null;
+  // 1-tap Pub Table House Bots (owner dials behind PIN 4444). Changes only land between rounds.
+  pubCap = 5; pubPace: PubPace = "pub"; pubBanterOn = true;
+  private pubBag: string[] = [];
+  private pendingPub: ("fill" | "add" | "clear")[] = [];
+  private pubBanterLast = 0;
+  private pubShowdownRound = -1;
 
   constructor(code: string, mode: Mode) {
     this.code = code;
@@ -112,6 +122,11 @@ class Room {
       autoDeal: this.autoDeal,
       freeSeats: free,
       bots,
+      pubBots: this.pubCount(),
+      pubCap: this.pubCap,
+      pubPace: this.pubPace,
+      pubBanterOn: this.pubBanterOn,
+      pubPending: this.pendingPub.length > 0,
       emojiOn: this.emojiOn,
       emojiMax: this.emojiMax,
     };
@@ -178,6 +193,102 @@ class Room {
     this.broadcast();
   }
 
+
+  // ---------- 1-tap Pub Table House Bots ----------
+  pubCount() { return this.table.seats.filter((p) => p?.isBot && isPubBotKey(p.botKey)).length; }
+  private betweenRounds() { return this.table.phase === "waiting" || this.table.phase === "showdown"; }
+
+  /** Next regular from a shuffle bag, so all 6 rotate in across fills and tables. */
+  private drawPubRegular(skip: Set<string>) {
+    for (let tries = 0; tries < 3; tries++) {
+      if (this.pubBag.length === 0) {
+        this.pubBag = safePubRoster().map((p) => p.key);
+        for (let i = this.pubBag.length - 1; i > 0; i--) { const j = randomInt(i + 1); [this.pubBag[i], this.pubBag[j]] = [this.pubBag[j], this.pubBag[i]]; }
+      }
+      const idx = this.pubBag.findIndex((k) => !skip.has(k));
+      if (idx >= 0) return this.pubBag.splice(idx, 1)[0];
+      this.pubBag = [];
+    }
+    return null;
+  }
+
+  private seatOnePub(): boolean {
+    const seated = this.table.seats.filter((p) => p) as NonNullable<(typeof this.table.seats)[number]>[];
+    const skip = new Set<string>(seated.filter((p) => p.botKey).map((p) => p.botKey!));
+    const names = new Set(seated.map((p) => p.name.trim().toLowerCase()));
+    for (const r of safePubRoster()) if (names.has(r.name.toLowerCase())) skip.add(r.key);
+    // Free seat first; otherwise a High Roller house player gives up their seat (never a human).
+    let seat = this.freeSeats()[0];
+    if (seat === undefined) {
+      const hr = this.table.seats.findIndex((p) => p?.isBot && !isPubBotKey(p.botKey) && p.seat !== this.table.bankerSeat);
+      if (hr < 0) return false;
+      this.table.removeSeat(hr);
+      seat = hr;
+    }
+    const key = this.drawPubRegular(skip);
+    const pers = key ? pubRegular(key) : undefined;
+    if (!pers || isReservedBotName(pers.name)) return false;
+    return this.table.seatPlayer(newPlayer("bot_" + pers.key + "_" + seat, pers.name, seat, this.table.startingStack, true, pers.key));
+  }
+
+  addPubBots(target: number) {
+    const want = Math.min(this.pubCap, Math.max(0, target));
+    let guard = 0;
+    while (this.pubCount() < want && guard++ < MAX_SEATS) { if (!this.seatOnePub()) break; }
+  }
+
+  clearPubBots() {
+    this.table.seats.forEach((p, i) => { if (p?.isBot && isPubBotKey(p.botKey)) this.table.removeSeat(i); });
+    // Nobody left to play the Banker? Bring the High Rollers back so the table never sits empty.
+    const punters = this.table.seats.filter((p) => p && p.stack > 0).length;
+    if (punters === 0) this.fillBots(4);
+  }
+
+  private trimPubToCap() {
+    const pubs = this.table.seats.map((p, i) => (p?.isBot && isPubBotKey(p.botKey) ? i : -1)).filter((i) => i >= 0);
+    while (pubs.length > this.pubCap) this.table.removeSeat(pubs.pop()!);
+  }
+
+  /** Queue a pub-bot change; apply now if between rounds, otherwise at the next showdown. */
+  requestPub(kind: "fill" | "add" | "clear") {
+    if (this.betweenRounds()) { this.applyPub(kind); this.afterPubChange(); }
+    else { this.pendingPub.push(kind); this.broadcast(); }
+  }
+  private applyPub(kind: "fill" | "add" | "clear") {
+    if (kind === "fill") {
+      this.addPubBots(this.pubCap);
+      // A pub table is pub regulars only: any leftover High Roller house player steps aside (never a human).
+      this.table.seats.forEach((p, i) => { if (p?.isBot && !isPubBotKey(p.botKey) && p.seat !== this.table.bankerSeat) this.table.removeSeat(i); });
+    }
+    else if (kind === "add") this.addPubBots(this.pubCount() + 1);
+    else this.clearPubBots();
+  }
+  private flushPendingPub() {
+    if (!this.pendingPub.length || !this.betweenRounds()) return;
+    const q = this.pendingPub; this.pendingPub = [];
+    for (const k of q) this.applyPub(k);
+  }
+  private afterPubChange() {
+    this.broadcast();
+    // Never auto-deal from a seat change: the TV lobby waits for the host, and showdown keeps its normal auto-deal timer.
+    this.scheduleNext();
+  }
+
+  private emitPubBanter(seat: number, kind: PubLineKind, force = false) {
+    if (!this.pubBanterOn) return;
+    const p = this.table.seats[seat];
+    if (!p || !isPubBotKey(p.botKey)) return;
+    const now = Date.now();
+    if (!force && now - this.pubBanterLast < 1400) return; // keep the table readable, no bubble spam
+    this.pubBanterLast = now;
+    this.broadcastAll({ t: "pubBanter", seat, botKey: p.botKey, name: p.name, text: pickPubLine(p.botKey!, kind), kind, holdMs: PUB_BANTER_MS });
+  }
+
+  private pubShowdownBanter() {
+    // Showdown is already busy with winner ribbons and callouts, so seat bubbles stay quiet there.
+  }
+
+
   humans(): number {
     return this.table.seats.filter((p) => p && !p.isBot).length;
   }
@@ -210,6 +321,7 @@ class Room {
 
   startRound() {
     this.clearTimers();
+    if (this.pendingPub.length && this.betweenRounds()) this.flushPendingPub();
     this.lateJoin.clear();
     this.blindIds.clear(); // OLL-354: blind badges reset each new round
     for (const [id, seat] of this.pendingLeaving) { if (this.table.seats[seat]?.id === id) this.table.removeSeat(seat); }
@@ -265,13 +377,15 @@ class Room {
       );
       if (botToStake >= 0) {
         this.scheduleAfk();
+        const staker = this.table.seats[botToStake];
+        const stakePub = !!staker && isPubBotKey(staker.botKey);
         this.botTimer = setTimeout(() => {
-          const amt = decideBotStake(this.table, botToStake);
-          if (amt > 0) this.table.placeStake(botToStake, amt);
+          const amt = stakePub ? decidePubStake(this.table, botToStake) : decideBotStake(this.table, botToStake);
+          if (amt > 0 && this.table.placeStake(botToStake, amt).ok && stakePub && randomInt(100) < 35) this.emitPubBanter(botToStake, "stake");
           this.broadcast();
           if (this.table.phase === "showdown") this.maybeShowdownQuip();
           this.scheduleNext();
-        }, Math.min(BOT_DELAY, 350));
+        }, stakePub && !process.env.AP_BOT_DELAY_MS ? Math.round(PUB_PACE_MS[this.pubPace] * 0.6) : Math.min(BOT_DELAY, 350));
       } else this.scheduleAfk();
       return;
     }
@@ -281,19 +395,30 @@ class Room {
       const actor = actSeat >= 0 ? this.table.seats[actSeat] : null;
       if (actor?.isBot) {
         this.scheduleAfk();
+        const actPub = isPubBotKey(actor.botKey);
         this.botTimer = setTimeout(() => {
-          const mv = decideBotAction(this.table, actSeat);
-          if (mv) this.table.act(actSeat, mv.action, mv.amount);
+          const mv = actPub ? decidePubAction(this.table, actSeat) : decideBotAction(this.table, actSeat);
+          if (mv && this.table.seats[actSeat] === actor) {
+            const res = this.table.act(actSeat, mv.action, mv.amount);
+            if (!res.ok) { // never stall: fall back to any legal move
+              const leg = this.table.legalActions(actSeat);
+              if (leg) this.table.act(actSeat, leg.canTwist ? "twist" : leg.canStick ? "stick" : "twist");
+            } else if (actPub && (mv.action === "twist" || mv.action === "stick" || mv.action === "buy" || mv.action === "split")) {
+              this.emitPubBanter(actSeat, mv.action);
+            }
+          }
           this.broadcast();
-          if (this.table.phase === "showdown") this.maybeShowdownQuip();
+          if (this.table.phase === "showdown") { this.maybeShowdownQuip(); this.pubShowdownBanter(); this.flushPendingPub(); }
           this.scheduleNext();
-        }, BOT_DELAY);
+        }, actPub && !process.env.AP_BOT_DELAY_MS ? PUB_PACE_MS[this.pubPace] : BOT_DELAY);
       } else this.scheduleAfk();
       return;
     }
 
     if (this.table.phase === "showdown") {
       this.maybeShowdownQuip();
+      this.pubShowdownBanter();
+      if (this.pendingPub.length) { this.flushPendingPub(); this.broadcast(); }
       if (this.autoDeal && this.table.canStartRound()) {
         this.dealTimer = setTimeout(() => this.startRound(), DEAL_DELAY);
       }
@@ -478,6 +603,22 @@ class Room {
       this.startRound();
       return;
     }
+    // 1-tap Pub Table House Bots: the TV host or any seated player can fill a quiet table.
+    if (t === "pubFill" || t === "pubAdd" || t === "pubClear") {
+      const seatedPlayer = c.role === "player" && seat >= 0;
+      if (!c.isHost && c.role !== "tv" && !seatedPlayer) return;
+      this.requestPub(t === "pubFill" ? "fill" : t === "pubAdd" ? "add" : "clear");
+      return;
+    }
+    if (t === "pubSettings") {
+      if (String(msg.pin ?? "") !== OWNER_PIN) { send(c, { t: "error", error: "Owner PIN needed for House Bot settings" }); return; }
+      if (Number.isInteger(msg.cap)) this.pubCap = Math.max(1, Math.min(5, msg.cap as number));
+      if (msg.pace === "snappy" || msg.pace === "pub" || msg.pace === "chill") this.pubPace = msg.pace;
+      if (typeof msg.banter === "boolean") this.pubBanterOn = msg.banter;
+      if (this.betweenRounds()) this.trimPubToCap();
+      this.broadcast();
+      return;
+    }
     if (t === "fillBots") {
       if (!c.isHost && this.mode === "tv") return;
       this.fillBots(Math.max(1, Math.min(MAX_SEATS, Number(msg.count || 4))));
@@ -527,7 +668,7 @@ class Room {
         return;
       }
       this.broadcast();
-      if (this.table.phase === "showdown") this.maybeShowdownQuip();
+      if (this.table.phase === "showdown") { this.maybeShowdownQuip(); this.pubShowdownBanter(); this.flushPendingPub(); }
       this.scheduleNext();
       return;
     }
@@ -539,7 +680,7 @@ class Room {
         return;
       }
       this.broadcast();
-      if (this.table.phase === "showdown") this.maybeShowdownQuip();
+      if (this.table.phase === "showdown") { this.maybeShowdownQuip(); this.pubShowdownBanter(); this.flushPendingPub(); }
       this.scheduleNext();
       return;
     }
@@ -638,7 +779,7 @@ export function attach(ws: WebSocket) {
         client.isHost = true;
         room.clients.add(client);
         room.addHuman(client, /^(you|mate|player|guest)( \d+)?$/i.test(name) ? "Player 1" : name); // OLL-352: never seat the host as "You" (friends would see another player labelled "You")
-        room.fillBots(4);
+        if (msg.pubBots) room.addPubBots(room.pubCap); else room.fillBots(4);
         room.startRound();
         return;
       }

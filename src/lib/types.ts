@@ -107,6 +107,11 @@ export interface RoomInfo {
   bots: number;
   emojiOn?: boolean;
   emojiMax?: 1 | 2;
+  pubBots?: number;
+  pubCap?: number;
+  pubPace?: "snappy" | "pub" | "chill";
+  pubBanterOn?: boolean;
+  pubPending?: boolean;
 }
 
 export interface ChatItem {
@@ -114,6 +119,14 @@ export interface ChatItem {
   text: string;
   at: number;
   emote?: boolean;
+}
+
+export interface PubBanterItem {
+  id: string;
+  seat: number;
+  botKey: string;
+  name: string;
+  text: string;
 }
 
 export interface BanterItem {

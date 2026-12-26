@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BOT_STYLE, HUMAN_COLORS } from "../lib/bots";
+import { PubAvatar } from "./pubAvatars";
 
 // v1.1: real Perp Boy caricature head crops in public/avatars/<botKey>.png, shown inside a circular gold-rimmed medallion.
 // If a portrait file isn't on disk, the emoji/initial badge is shown instead.
@@ -12,6 +13,7 @@ export function Avatar({ botKey, name, seat, size = 52, active = false, avatar }
     if (avatar.startsWith("data:image/")) return <div className={"avatar portrait" + (active ? " active" : "")} data-portrait="photo" style={{ width: size, height: size }} title={name}><img src={avatar} alt={name} draggable={false} /></div>;
     if (avatar.startsWith("emoji:")) return <div className={"avatar" + (active ? " active" : "")} data-portrait="emoji" style={{ width: size, height: size, background: "radial-gradient(circle at 35% 30%, " + HUMAN_COLORS[seat % HUMAN_COLORS.length] + "ee, " + HUMAN_COLORS[seat % HUMAN_COLORS.length] + "88 70%)", fontSize: size * 0.5 }} title={name}><span>{avatar.slice(6)}</span></div>;
   }
+  if (botKey && botKey.startsWith("pub_")) return <PubAvatar botKey={botKey} size={size} active={active} name={name} />;
   const st = botKey ? BOT_STYLE[botKey] : undefined;
   const color = st?.color || HUMAN_COLORS[seat % HUMAN_COLORS.length];
   const glyph = st?.avatar || name.slice(0, 1).toUpperCase();

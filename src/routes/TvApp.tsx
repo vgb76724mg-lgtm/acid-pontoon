@@ -14,6 +14,7 @@ import { AfkLayer, ShotClockDial, type AfkRoom } from "../additions/AfkLayer";
 import { ShopLandlord } from "../additions/ShopLandlord";
 import { AdditionsToggles } from "../additions/AdditionsToggles";
 import { ParodyCaption } from "../additions/ParodyCaption";
+import { PubBotBar, PubBotOwner } from "../components/PubBots";
 import "../additions/grownup.css";
 
 /** True on portrait or narrow (<=760px) screens, kept live on rotate/resize. */
@@ -34,7 +35,7 @@ function useNarrowTv() {
 export default function TvApp() {
   useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
   const hello = useMemo(() => ({ mode: "tv" as const }), []);
-  const { state, room, chat, banter, emojis, send } = usePontoon(hello);
+  const { state, room, chat, banter, pubBanter, emojis, send } = usePontoon(hello);
   const [qrManual, setQrManual] = useTvQrToggle(state?.phase);
   const narrowTv = useNarrowTv();
 
@@ -75,7 +76,7 @@ export default function TvApp() {
           {/* OLL-341: phone escape from the TV host screen */}
           <a className="tv-phone-escape" href="/play" data-testid="tv-phone-escape">← Play on This Phone</a>
         </div>
-        <PontoonTableView s={state} big banter={banter} emojis={emojis} />
+        <PontoonTableView s={state} big banter={banter} pubBanter={pubBanter} emojis={emojis} />
         <TvIntervalQr show={bigQrVisible} url={handUrl} code={room.code} phase={state.phase} game="Acid Pontoon" onClose={() => setQrManual(false)} />
         <div className="tv-status" data-testid="tv-status">{statusText(state)}</div>
       </div>
@@ -105,6 +106,7 @@ export default function TvApp() {
           >
             🤖 Fill Seats with High Rollers
           </button>
+          <PubBotBar room={room} send={host} where="tv" phase={state.phase} />
           <button className="big-btn ghost" data-testid="tv-new" onClick={() => host({ t: "newGame" })}>
             🔄 New Game
           </button>
@@ -129,6 +131,7 @@ export default function TvApp() {
           </label>
           <ShotClockDial room={room as AfkRoom} send={host} />
           <AdditionsToggles />
+          <PubBotOwner room={room} send={host} />
 
           <HouseRulesControls rules={state.rules} onUpdate={(patch) => host({ t: "settings", ...patch })} />
 

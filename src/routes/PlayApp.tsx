@@ -16,6 +16,7 @@ import { AfkLayer, ShotClockDial, type AfkRoom } from "../additions/AfkLayer";
 import { ShopLandlord } from "../additions/ShopLandlord";
 import { AdditionsToggles } from "../additions/AdditionsToggles";
 import { ParodyCaption } from "../additions/ParodyCaption";
+import { PubBotBar, PubBotOwner } from "../components/PubBots";
 import "../additions/grownup.css";
 
 export function statusText(s: TableState): string {
@@ -75,6 +76,18 @@ export default function PlayApp() {
             />
           )}
           <button
+            className="big-btn small pub-fill lobby-pub-fill"
+            data-testid="lobby-pub-fill"
+            onClick={() => {
+              const n = name.trim() || "Player 1";
+              saveName(n);
+              sfx.unlock();
+              setHello({ mode: "solo", name: n, pubBots: true });
+            }}
+          >
+            🍻 + Fill Table with Pub Bots
+          </button>
+          <button
             className="big-btn aoa-next-pulse"
             data-testid="btn-play-solo"
             onClick={() => {
@@ -99,7 +112,7 @@ export default function PlayApp() {
 }
 
 function SoloTable({ hello }: { hello: Hello }) {
-  const { state, room, banter, emojis, error, fatal, send } = usePontoon(hello);
+  const { state, room, banter, pubBanter, emojis, error, fatal, send } = usePontoon(hello);
   const [prof, setProf] = useState<Profile>(loadProfile());
   const [editProf, setEditProf] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -193,11 +206,12 @@ function SoloTable({ hello }: { hello: Hello }) {
           </label>
           <ShotClockDial room={room as AfkRoom} send={send} canChange={(room as AfkRoom).isHost !== false} />
           <AdditionsToggles />
+          <PubBotOwner room={room} send={send} />
         </div>
       )}
 
       <main className="stage">
-        <PontoonTableView s={state} banter={banter} emojis={emojis} heroBlind={localBlind} onHeroUnblind={() => setGoBlind(false)} />
+        <PontoonTableView s={state} banter={banter} pubBanter={pubBanter} emojis={emojis} heroBlind={localBlind} onHeroUnblind={() => setGoBlind(false)} />
         <ShopLandlord s={state} compact />
         <AfkLayer s={state} room={room as AfkRoom} send={send} where="play" />
         <ParodyCaption />
@@ -207,6 +221,9 @@ function SoloTable({ hello }: { hello: Hello }) {
       </main>
 
       <footer className="dock">
+        {(state.phase === "waiting" || state.phase === "showdown") && (
+          <PubBotBar room={room} send={send} where="play" phase={state.phase} compact />
+        )}
         <div className="dock-info">
           <span data-testid="play-status">{(room as any).waitingNextRound ? "😠 You're seated — dealt in next round!" : statusText(state)}</span>
           {state.hint && (localBlind ? <span className="hint-pill" data-testid="play-hand-total">🙈 <b>Playing Blind</b></span> : <span className="hint-pill" data-testid="play-hand-total">Your Hand: <b>{state.hint}</b></span>)}

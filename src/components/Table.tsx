@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BanterItem, PublicSeat, SeatEmoji, TableState } from "../lib/types";
+import type { BanterItem, PubBanterItem, PublicSeat, SeatEmoji, TableState } from "../lib/types";
 import { PlayingCard } from "./Card";
 import type { PontoonFx } from "../lib/showdownFx";
 import { Avatar } from "./Avatar";
@@ -49,6 +49,7 @@ export function PontoonTableView({
   big = false,
   banter = [],
   emojis = {},
+  pubBanter = {},
   heroBlind = false,
   onHeroUnblind,
 }: {
@@ -56,6 +57,7 @@ export function PontoonTableView({
   big?: boolean;
   banter?: BanterItem[];
   emojis?: Record<number, SeatEmoji[]>;
+  pubBanter?: Record<number, PubBanterItem>;
   heroBlind?: boolean;
   onHeroUnblind?: () => void;
 }) {
@@ -159,6 +161,7 @@ export function PontoonTableView({
             tall={tall}
             slot={(idx - rot + 6) % 6}
             emojis={seatEmojis}
+            pubLine={pubBanter[idx]}
             localBlind={heroBlind && s.youSeat === idx && s.phase !== "showdown"}
             onUnblind={onHeroUnblind}
           />
@@ -173,12 +176,13 @@ function s_phase_blind(p: PublicSeat, isYou: boolean, localBlind: boolean) {
 }
 
 function SeatBox({
-  p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis, fx, localBlind = false, onUnblind,
+  p, idx, pos, acting, actingHand, isYou, isWinner, cw, big, tall, slot, emojis, fx, localBlind = false, onUnblind, pubLine,
 }: {
   localBlind?: boolean; onUnblind?: () => void;
   p: PublicSeat | null; idx: number; pos: { left: string; top: string }; acting: boolean; actingHand: number;
   isYou: boolean; isWinner: boolean; cw: number; big: boolean; tall: boolean; slot: number; emojis: SeatEmoji[];
   fx: PontoonFx;
+  pubLine?: PubBanterItem;
 }) {
   if (!p) {
     return (
@@ -223,6 +227,10 @@ function SeatBox({
             <span key={e.id} className="seat-emoji" data-testid="seat-emoji">{e.emoji}</span>
           ))}
         </div>
+      )}
+
+      {pubLine && (
+        <div className={"pub-seat-bubble slot-" + slot} data-testid={"pub-bubble-" + idx} role="status">“{pubLine.text}”</div>
       )}
 
       {p.hands.length > 0 && (

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BanterItem, ChatItem, RoomInfo, SeatEmoji, TableState } from "./types";
+import type { BanterItem, ChatItem, PubBanterItem, RoomInfo, SeatEmoji, TableState } from "./types";
 import { sfx } from "../audio/sfx";
 import { parodyVoices } from "../additions/parodyVoices";
 import { aoa } from "../audio/aoa";
 import { voiceSprinkle } from "../audio/voiceSprinkle";
 
 export type Hello =
-  | { mode: "solo"; name: string }
+  | { mode: "solo"; name: string; pubBots?: boolean }
   | { mode: "tv" }
   | { mode: "hand"; room: string; name: string };
 
@@ -23,6 +23,7 @@ export function usePontoon(hello: Hello | null) {
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [chat, setChat] = useState<ChatItem[]>([]);
   const [banter, setBanter] = useState<BanterItem[]>([]);
+  const [pubBanter, setPubBanter] = useState<Record<number, PubBanterItem>>({});
   const [emojis, setEmojis] = useState<Record<number, SeatEmoji[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
@@ -65,6 +66,7 @@ export function usePontoon(hello: Hello | null) {
           prevRef.current = m.state;
           setState(m.state);
           setRoom(m.room);
+          if (m.state && (m.state.phase === "showdown" || m.state.phase === "waiting")) setPubBanter({});
           try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
           try { sprinkleOnState(before, m.state); } catch { /* voice sprinkle is optional */ }
           try { parodyVoices.onState(m.state); } catch { /* additions layer never breaks the table */ }
@@ -74,6 +76,16 @@ export function usePontoon(hello: Hello | null) {
           addBanter({ botKey: m.botKey || "oldbo", name: m.name || "Banker", avatar: m.avatar || "🕶️", text: m.text, kind: m.kind });
           // Light voice sprinkle: banker quips on big moments only (not every deal), ~45% of the time.
           if (m.kind && m.kind !== "deal") voiceSprinkle.sprinkle({ isMuted: () => !sfx.s.sfxOn || sfx.s.volume <= 0.001, getVolume: () => sfx.s.volume, prefer: m.botKey, chance: 0.45 });
+        } else if (m.t === "pubBanter") {
+          const item: PubBanterItem = { id: Math.random().toString(36).slice(2), seat: Number(m.seat), botKey: String(m.botKey || ""), name: String(m.name || ""), text: String(m.text || "") };
+          if (item.seat >= 0 && item.text) {
+            setPubBanter((prev) => ({ ...prev, [item.seat]: item }));
+            const hold = Math.max(2000, Math.min(3000, Number(m.holdMs || 2600)));
+            window.setTimeout(() => setPubBanter((prev) => {
+              if (prev[item.seat]?.id !== item.id) return prev;
+              const next = { ...prev }; delete next[item.seat]; return next;
+            }), hold);
+          }
         } else if (m.t === "emoji") {
           const item: SeatEmoji = { id: m.id || Math.random().toString(36).slice(2), seat: m.seat, name: m.name || "", emoji: m.emoji };
           const max = m.max === 1 ? 1 : 2;
@@ -133,7 +145,7 @@ export function usePontoon(hello: Hello | null) {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
   }, []);
 
-  return { state, room, chat, banter, emojis, error, fatal, connected, send };
+  return { state, room, chat, banter, pubBanter, emojis, error, fatal, connected, send };
 }
 
 const winStreaks = new Map<string, number>();
