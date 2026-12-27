@@ -368,7 +368,8 @@ export function createAoaAudio(opts = {}) {
     listeners.forEach((l) => l());
   }
   function syncBed() {
-    const should = wanted && state.fairOn && !hidden && unlocked;
+    const intervalOk = (typeof window === "undefined") || window.__aoaMusicInterval !== false; // interval-only music (27 Dec 2026)
+    const should = wanted && state.fairOn && !hidden && unlocked && intervalOk;
     if (!should) { stopBed(); return; }
     const c = ac(); if (!c || bed) return;
     if (c.state !== "running") { c.resume().then(() => syncBed()).catch(() => {}); return; }
@@ -383,6 +384,7 @@ export function createAoaAudio(opts = {}) {
     window.addEventListener("input", syncFairVol, true);
     window.addEventListener("change", syncFairVol, true);
     window.addEventListener("pointerdown", onFirst, { passive: true });
+    window.addEventListener("aoa-music-interval", () => { try { syncBed(); } catch (e) { /* */ } });
     window.addEventListener("touchend", onFirst, { passive: true });
     window.addEventListener("keydown", onFirst);
     document.addEventListener("visibilitychange", () => { hidden = document.hidden; syncBed(); scheduleGlass(); scheduleSiren(); scheduleTill(); });

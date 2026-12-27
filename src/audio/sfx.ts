@@ -48,6 +48,7 @@ class Sfx {
       window.addEventListener("pointerdown", onFirst, { passive: true });
       window.addEventListener("touchend", onFirst, { passive: true });
       window.addEventListener("keydown", onFirst);
+      window.addEventListener("aoa-music-interval", () => { try { this.syncIntervalMusic(); } catch { /* */ } });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) this.stopMusic();
         else if (this.unlocked && this.s.musicOn && this.s.sfxOn) this.startMusic();
@@ -197,6 +198,8 @@ class Sfx {
 
   /** Background music: relaxed pub-cozy Saloon Piano (default) or Late-Night Lounge. */
   startMusic() {
+    return; // dropped (Gavin, 27 Dec 2026): no saloon/lounge background loop in this game
+    if (typeof window !== "undefined" && (window as any).__aoaMusicInterval === false) return; // interval-only music (27 Dec 2026)
     if (this.musicTimer || !this.unlocked || !this.ac() || !this.musicFilter!) return;
     if (this.s.musicStyle === "lounge") {
       const chords = [[220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 349.2], [164.8, 207.7, 246.9, 329.6]];
@@ -243,6 +246,19 @@ class Sfx {
   }
 
   stopMusic() { if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = undefined; } }
+
+  /** Interval-only music (27 Dec 2026): fade the saloon/lounge loop out cleanly when a hand starts, bring it back between hands. */
+  syncIntervalMusic() {
+    const interval = typeof window === "undefined" || (window as any).__aoaMusicInterval !== false;
+    if (!interval) {
+      if (this.musicGain && this.ctx) { try { this.musicGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15); } catch { /* */ } }
+      const t = this.musicTimer;
+      window.setTimeout(() => { if ((window as any).__aoaMusicInterval === false && this.musicTimer === t) this.stopMusic(); }, 600);
+      return;
+    }
+    this.apply(); // restore the music level
+    if (this.unlocked && this.s.musicOn && this.s.sfxOn && !document.hidden) this.startMusic();
+  }
 }
 
 export const sfx = new Sfx();

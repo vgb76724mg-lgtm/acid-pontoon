@@ -8,7 +8,7 @@ export function AdditionsToggles() {
   useEffect(() => { const a = studioRagtime.subscribe(() => f((x) => x + 1)); const b = parodyVoices.subscribe(() => f((x) => x + 1)); return () => { a(); b(); }; }, []);
   return (
     <div className="additions-toggles" data-testid="additions-toggles">
-      <label className="row"><input type="checkbox" data-testid="toggle-studio-ragtime" checked={studioRagtime.on} onChange={(e) => studioRagtime.set(e.target.checked)} /> 🎹 Studio ragtime (Brass Rail Rag, original)</label>
+      {/* Studio ragtime toggle removed (Gavin, 27 Dec 2026): ragtime dropped from this game */}
       <label className="row"><input type="checkbox" data-testid="toggle-parody-voices" checked={parodyVoices.on} onChange={(e) => parodyVoices.set(e.target.checked)} /> 🗣️ "Seventeen!" / "Tired of Winning!" lines</label>
     </div>
   );

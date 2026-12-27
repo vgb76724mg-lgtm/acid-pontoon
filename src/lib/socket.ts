@@ -12,11 +12,25 @@ const aoaSfx = (): AoaSfxApi | null => (typeof window !== "undefined" ? ((window
 const aoaLevel = () => (sfx.s.sfxOn ? sfx.s.volume : 0);
 const aoaMusicLevel = () => (sfx.s.sfxOn && sfx.s.musicOn ? sfx.s.volume : 0);
 let aoaBedOn = false;
+// Interval-only music (Gavin, 27 Dec 2026): background tunes only before the first deal and between hands
+// (waiting / showdown). Silent while a hand is being played. Other layers (studio ragtime, saloon/lounge loop,
+// fairground bed) read window.__aoaMusicInterval and listen for "aoa-music-interval".
+function aoaSetMusicInterval(phase: string | undefined) {
+  if (typeof window === "undefined") return;
+  const interval = !phase || phase === "waiting" || phase === "showdown";
+  const w = window as unknown as { __aoaMusicInterval?: boolean };
+  if (w.__aoaMusicInterval === interval) return;
+  w.__aoaMusicInterval = interval;
+  try { window.dispatchEvent(new Event("aoa-music-interval")); } catch { /* */ }
+  aoaSyncBed();
+}
 function aoaSyncBed() {
   const a = aoaSfx(); if (!a) return;
   try {
     a.configure({ level: aoaMusicLevel });
-    if (!aoaBedOn) { aoaBedOn = true; a.bedStart({ gain: 0.17 }); }
+    // Dropped (Gavin, 27 Dec 2026): the Perp Boy tune bed is removed from this game entirely — never started.
+    void aoaBedOn;
+    try { a.bedStop(); } catch { /* */ }
   } catch { /* never break the table */ }
 }
 function aoaStinger(fn: (a: AoaSfxApi) => void) {
@@ -97,6 +111,7 @@ export function usePontoon(hello: Hello | null) {
           try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
           try { sprinkleOnState(before, m.state); } catch { /* voice sprinkle is optional */ }
           try { parodyVoices.onState(m.state); } catch { /* additions layer never breaks the table */ }
+          try { aoaSetMusicInterval(m.state && m.state.phase); } catch { /* music gate never breaks the table */ }
         } else if (m.t === "chat") {
           setChat((c) => [...c.slice(-40), { from: m.from, text: m.text, at: m.at }]);
         } else if (m.t === "banter") {
