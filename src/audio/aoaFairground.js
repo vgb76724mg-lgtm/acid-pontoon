@@ -26,6 +26,23 @@ export function createAoaAudio(opts = {}) {
   const stats = { tokenDrop: 0, coinClink: 0, coinCascade: 0, cashDrawer: 0, coinTrough: 0, roundSweep: 0, glassCollector: 0, arcadeSiren: 0, jackpot: 0, distantTill: 0, bedStarts: 0 };
 
   const muted = () => { try { return opts.isMuted ? !!opts.isMuted() : false; } catch { return false; } };
+  function aoaMusicCurve(v) {
+    v = Number(v);
+    if (!isFinite(v)) return 0;
+    v = Math.max(0, Math.min(1, v));
+    if (v <= 0.35) return 0;
+    const t = (v - 0.35) / 0.65;
+    return t * t;
+  }
+  function masterVol() {
+    try {
+      if (opts.getMasterVolume) {
+        const v = Number(opts.getMasterVolume());
+        return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+      }
+    } catch { /* */ }
+    return vol();
+  }
   const vol = () => { try { const v = opts.getVolume ? Number(opts.getVolume()) : 1; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 1; } catch { return 1; } };
 
   function ac() {
@@ -265,7 +282,12 @@ export function createAoaAudio(opts = {}) {
     fairTargetDb() { const t = fairTarget(); return t > 0 ? 20 * Math.log10(t) : -Infinity; },
   };
 
-  function fairTarget() { return muted() ? 0 : state.fairVol * vol() * 0.34; }
+  function fairTarget() {
+    if (muted()) return 0;
+    const mv = masterVol();
+    if (!(mv > 0)) return 0;
+    return state.fairVol * vol() * (aoaMusicCurve(mv) / mv) * 0.34;
+  }
   function stopSiren() { if (sirenTimer) { clearTimeout(sirenTimer); sirenTimer = null; } }
   function stopTill() { if (tillTimer) { clearTimeout(tillTimer); tillTimer = null; } }
   function ambienceLive() { return wanted && state.fairOn && !hidden && unlocked; }
@@ -357,6 +379,9 @@ export function createAoaAudio(opts = {}) {
   if (typeof window !== "undefined" && typeof document !== "undefined") {
     hidden = document.hidden;
     const onFirst = () => { unlocked = true; ac(); syncBed(); scheduleGlass(); scheduleSiren(); scheduleTill(); };
+    const syncFairVol = () => { if (bed && ctx) { try { bed.out.gain.setTargetAtTime(fairTarget(), ctx.currentTime, 0.05); } catch { /* */ } } };
+    window.addEventListener("input", syncFairVol, true);
+    window.addEventListener("change", syncFairVol, true);
     window.addEventListener("pointerdown", onFirst, { passive: true });
     window.addEventListener("touchend", onFirst, { passive: true });
     window.addEventListener("keydown", onFirst);

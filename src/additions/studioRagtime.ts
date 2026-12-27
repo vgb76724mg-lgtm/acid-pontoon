@@ -1,8 +1,18 @@
+import { sfx } from "../audio/sfx";
+
+/** Background tunes only: whisper by half volume, silent at/below 35%. Voices and SFX stay linear. */
+function aoaMusicCurve(v: number) {
+  v = Number(v);
+  if (!isFinite(v)) return 0;
+  v = Math.max(0, Math.min(1, v));
+  if (v <= 0.35) return 0;
+  const t = (v - 0.35) / 0.65;
+  return t * t;
+}
 // Perpoker additions (24 Dec 2026, JS47) — "Brass Rail Rag": ORIGINAL studio ragtime recording.
 // Synthesised from scratch by our own script (ragtime.py: additive piano, upright bass, brushes). No samples or borrowed recordings.
 // Separate layer from the browser piano loop in sfx.ts: while this layer is on, sfx.startMusic() stands down
 // (flag window.__studioRagtimeOn); switching this layer off brings the browser loop back. Follows sound on/off, music on/off and volume.
-import { sfx } from "../audio/sfx";
 
 const SRC = "/audio/music/brass_rail_rag.mp3";
 const KEY = "pf_studio_ragtime_v1";
@@ -42,7 +52,7 @@ class StudioRagtime {
     if (this.on && sfx.musicTimer) sfx.stopMusic();
     if (!audible) { if (this.el && !this.el.paused) this.el.pause(); this.playing = false; return; }
     if (!this.el) { this.el = new Audio(SRC); this.el.loop = true; this.el.preload = "auto"; }
-    this.el.volume = Math.max(0, Math.min(1, sfx.s.volume * LEVEL));
+    this.el.volume = Math.max(0, Math.min(1, aoaMusicCurve(sfx.s.volume) * LEVEL));
     if (this.el.paused) this.el.play().then(() => { this.playing = true; }).catch(() => { /* autoplay blocked until next tap */ });
     else this.playing = true;
   }

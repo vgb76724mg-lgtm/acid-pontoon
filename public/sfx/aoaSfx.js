@@ -43,6 +43,22 @@
   function note(e) { e.at = Math.round(now()); log.push(e); if (log.length > 80) log.shift(); }
   function clamp(v, lo, hi) { v = Number(v); if (!isFinite(v)) v = lo; return Math.max(lo, Math.min(hi, v)); }
   function level() { try { var v = Number(levelFn()); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; } catch (e) { return 0; } }
+  var musicLevelFn = null;
+  function musicLevel() {
+    if (typeof musicLevelFn === "function") {
+      try { var v = Number(musicLevelFn()); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; } catch (e) { return 0; }
+    }
+    return level();
+  }
+
+  function musicCurve(v) {
+    v = Number(v);
+    if (!isFinite(v)) return 0;
+    v = Math.max(0, Math.min(1, v));
+    if (v <= 0.35) return 0;
+    var t = (v - 0.35) / 0.65;
+    return t * t;
+  }
   function markGesture() { gestured = true; bedRetry(); }
   ["pointerdown", "touchend", "keydown", "mousedown", "click"].forEach(function (t) {
     document.addEventListener(t, markGesture, { capture: true, passive: true });
@@ -127,7 +143,11 @@
     }
     return bed.order[bed.idx++];
   }
-  function bedTarget() { return Math.max(0, Math.min(1, bed.gain * level())); }
+  function bedTarget() {
+    var lv = level(), mv = musicLevel();
+    if (!(lv > 0) || !(mv > 0)) return 0;
+    return Math.max(0, Math.min(1, bed.gain * lv * (musicCurve(mv) / mv)));
+  }
   function fadeTo(a, target, ms, done) {
     var from = a.volume, t0 = now();
     var iv = setInterval(function () {
@@ -180,22 +200,26 @@
   function bedSync() {
     var a = bed.cur; if (!a || !bed.want) return;
     var tgt = bedTarget();
-    if (Math.abs(a.volume - tgt) > 0.005 && !a.paused) { try { a.volume = tgt; } catch (e) {} }
+    if (Math.abs(a.volume - tgt) > 0.0004 && !a.paused) { try { a.volume = tgt; } catch (e) {} }
     if (tgt <= 0 && !a.paused) { try { a.pause(); } catch (e) {} }
     else if (tgt > 0 && a.paused && gestured && !bed.pendingGesture && !a.ended) { safePlay(a); }
     else if (a.ended && bed.want) { bed.cur = null; startBedTrack(); }
   }
 
+  ["input", "change"].forEach(function (t) {
+    document.addEventListener(t, function () { try { bedSync(); } catch (e) {} }, true);
+  });
   window.AoaSfx = {
     files: FILES,
     beds: BEDS.slice(),
-    configure: function (o) { if (o && typeof o.level === "function") levelFn = o.level; if (o && o.base) BASE = o.base; },
+    configure: function (o) { if (o && typeof o.level === "function") levelFn = o.level; if (o && typeof o.musicLevel === "function") musicLevelFn = o.musicLevel; if (o && o.base) BASE = o.base; },
     play: play,
     playPair: playPair,
     playAlternate: playAlternate,
     bedStart: bedStart,
     bedStop: bedStop,
     bedSync: bedSync,
+    musicCurve: musicCurve,
     unlocked: function () { return gestured; },
     state: function () { return { gestured: gestured, level: level(), bedWant: bed.want, bedNow: bed.name, log: log.slice() }; }
   };
