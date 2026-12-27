@@ -103,6 +103,8 @@ export default function PlayApp() {
             <a className="big-btn ghost" href="/tv">📺 Living-Room TV Mode</a>
             <a className="big-btn ghost" href="/hand">📱 Join TV with Phone</a>
           </div>
+          {/* Save to Contacts for returning players (27 Dec 2026, JS47): plain native vCard link. */}
+          <a className="aoaContactLink" href="/arcades-on-acid.vcf" data-testid="lobby-save-contact" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "6px 16px", margin: "10px auto 0", borderRadius: 14, border: "2px solid #ffd54f", background: "rgba(255,255,255,.08)", color: "#fff", fontWeight: 900, fontSize: 16, textDecoration: "none", touchAction: "manipulation" }}>📇 Save to Contacts</a>
         </div>
       </div>
     );
@@ -207,6 +209,8 @@ function SoloTable({ hello }: { hello: Hello }) {
           <ShotClockDial room={room as AfkRoom} send={send} canChange={(room as AfkRoom).isHost !== false} />
           <AdditionsToggles />
           <PubBotOwner room={room} send={send} />
+          {/* Save to Contacts (27 Dec 2026, JS47): plain native link to the inline vCard so iOS Safari opens Create New Contact. */}
+          <a className="aoaContactLink" href="/arcades-on-acid.vcf" data-testid="settings-save-contact" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 46, margin: "10px 0 4px", borderRadius: 14, border: "2px solid #ffd54f", background: "rgba(255,255,255,.08)", color: "#fff", fontWeight: 900, fontSize: 17, textDecoration: "none", touchAction: "manipulation" }}>📇 Save to Contacts</a>
         </div>
       )}
 

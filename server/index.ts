@@ -38,6 +38,24 @@ app.get("/api/feedback", (_q, res) => {
   for (const v of feedbackVotes) summary[v.mood] = (summary[v.mood] || 0) + 1;
   res.set("Cache-Control", "no-store").json({ count: feedbackVotes.length, summary, recent: feedbackVotes.slice(-50).reverse() });
 });
+// 1-tap "Save to Contacts" card (vCard 3.0, CRLF line endings for iOS Contacts). Public Hub link only (JS47).
+const AOA_VCARD = [
+  "BEGIN:VCARD",
+  "VERSION:3.0",
+  "N:;Arcades on Acid — Acid Pontoon;;;",
+  "FN:Arcades on Acid — Acid Pontoon",
+  "ORG:Arcades on Acid",
+  "URL:https://arcades-on-acid-hub.onrender.com/?game=pontoon",
+  "NOTE:Acid Pontoon & free pub arcade games — tap the link to pick your game! (JS47)",
+  "END:VCARD",
+  ""
+].join("\r\n");
+app.get("/arcades-on-acid.vcf", (_req, res) => {
+  res.setHeader("Content-Type", "text/vcard; charset=utf-8");
+  res.setHeader("Content-Disposition", 'inline; filename="arcades-on-acid.vcf"');
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.send(AOA_VCARD);
+});
 app.use(speedStatic([dist, path.resolve(process.cwd(), "public")])); // lighter WebP avatars + 1-day image/audio cache (JS47)
 app.use(express.static(dist, { index: false, maxAge: "1h", setHeaders: keepMediaCache }));
 app.get(["/", "/play", "/tv", "/hand"], (_req, res) => {
