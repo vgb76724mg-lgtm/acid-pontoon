@@ -25,7 +25,7 @@ function list(code) {
 }
 function pushTvs(code, send) {
   const payload = { t: "aoaVenues", type: "aoaVenues", code, hostVenue: roomVenue.get(code) || "", players: list(code) };
-  for (const s of members(code)) { if (s.__aoaRole === "tv" && !s.__aoaGone) { try { send(s, payload); } catch {} } }
+  for (const s of members(code)) { if (!s.__aoaGone) { try { send(s, payload); } catch {} } }
 }
 
 function codeFrom(m) {
