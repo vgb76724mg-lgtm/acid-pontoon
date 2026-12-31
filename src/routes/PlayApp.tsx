@@ -210,6 +210,7 @@ function SoloTable({ hello }: { hello: Hello }) {
           <AdditionsToggles />
           <PubBotOwner room={room} send={send} />
           {/* Save to Contacts (27 Dec 2026, JS47): plain native link to the inline vCard so iOS Safari opens Create New Contact. */}
+          <button type="button" className="aoaContactLink" data-testid="menu-txt-friend" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", minHeight: 48, borderRadius: 14, border: "2px solid #7cf06b", background: "#0d4d2b", color: "#fff", fontWeight: 900, fontSize: 17, margin: "8px 0", cursor: "pointer" }}>💬 Txt a friend · QR</button>
           <a className="aoaContactLink" href="/arcades-on-acid.vcf" data-testid="settings-save-contact" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 46, margin: "10px 0 4px", borderRadius: 14, border: "2px solid #ffd54f", background: "rgba(255,255,255,.08)", color: "#fff", fontWeight: 900, fontSize: 17, textDecoration: "none", touchAction: "manipulation" }}>📇 Save to Contacts</a>
         </div>
       )}
