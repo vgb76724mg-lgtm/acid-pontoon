@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
-import { attach, roomCount } from "./rooms.js";
+import { attach, roomCount, roomCodes } from "./rooms.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist =
@@ -60,6 +60,13 @@ app.get("/qr.svg", (req, res) => {
   res.type("image/svg+xml").set("Cache-Control", "no-store").send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + " " + size + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>');
 });
 
+
+// Hello TV (item 10 fold-in, JS47): public list of room codes currently open, for the Hub "Live TV game on right now" shortcut.
+app.get("/api/live-tv", (_req, res) => {
+  let rooms: string[] = [];
+  try { rooms = roomCodes(); } catch { rooms = []; }
+  res.set("Cache-Control", "no-store").json({ rooms });
+});
 app.get("/arcades-on-acid.vcf", (_req, res) => {
   res.setHeader("Content-Type", "text/vcard; charset=utf-8");
   res.setHeader("Content-Disposition", 'inline; filename="arcades-on-acid.vcf"');

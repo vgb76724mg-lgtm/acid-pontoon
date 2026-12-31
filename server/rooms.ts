@@ -942,3 +942,6 @@ setInterval(() => {
   }
 }, AOA_TABLE_BEAT_MS).unref();
 void AOA_TABLE_SYNC_MS;
+
+// Hello TV (JS47): codes of rooms currently open.
+export function roomCodes() { return [...rooms.keys()].map(String); }
