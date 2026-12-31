@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
-import { attach, roomCount } from "./rooms.js";
+import { attach, roomCount, aoaTrafficSnapshot } from "./rooms.js";
+import { mountTraffic } from "./aoaTrafficRelay.js"; // anonymous Players & Traffic relay (JS47)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist =
@@ -16,6 +17,7 @@ const dist =
 
 const app = express();
 app.disable("x-powered-by");
+mountTraffic(app, "pontoon", aoaTrafficSnapshot); // anonymous Players & Traffic (JS47)
 app.get("/healthz", (_req, res) => {
   res.json({ ok: true, game: "acid-pontoon", rooms: roomCount(), realMoney: false });
 });

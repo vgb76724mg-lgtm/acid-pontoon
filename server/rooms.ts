@@ -972,3 +972,17 @@ setInterval(() => {
   }
 }, AOA_TABLE_BEAT_MS).unref();
 void AOA_TABLE_SYNC_MS;
+
+// PLAYERS & TRAFFIC (JS47): light anonymous room snapshot; counts only, no names or wallet ids.
+const pmSeen = new Map<string, any>();
+export function aoaTrafficSnapshot() {
+  return [...rooms.values()].map((room: any) => {
+    const k = pmSeen.get(room.code) || { finished: 0, st: "" };
+    const ph = room.table.phase;
+    if (ph === "showdown" && k.st !== "showdown") k.finished++;
+    k.st = ph; pmSeen.set(room.code, k);
+    const humans = room.table.seats.filter((p: any) => p && !p.isBot).length;
+    const tvs = [...room.clients].filter((c: any) => c.role === "tv").length;
+    return { code: room.code, players: humans, tvs, started: room.table.roundNo || 0, finished: Math.max(0, (room.table.roundNo || 0) - (ph === "showdown" || ph === "waiting" ? 0 : 1)), state: ph };
+  });
+}
