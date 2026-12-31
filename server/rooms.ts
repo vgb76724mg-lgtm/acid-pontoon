@@ -2,6 +2,7 @@
 import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
 import { aoaLinkFrom, aoaOpen, aoaSync, aoaClose, aoaBeat, aoaTopup, AOA_TABLE_SYNC_MS, AOA_TABLE_BEAT_MS } from "./aoaTableWallet.js";
+import { aoaHouseReport } from "./aoaHouseBank.js"; // House Bank reporter (JS47)
 import { PontoonTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType } from "./pontoon/engine.js";
 import { HIGH_ROLLERS, decideBotStake, decideBotAction, pickBankerQuip } from "./pontoon/bots.js";
 import {
@@ -162,6 +163,7 @@ class Room {
   }
 
   broadcast() {
+    try { this.hbReport(); } catch {}
     const info = this.roomInfo();
     for (const c of this.clients) {
       const seat = c.role === "player" ? this.seatOf(c.playerId) : -1;
@@ -183,6 +185,34 @@ class Room {
       send(c, { t: "state", room: { ...info, waitingNextRound: waitingMe, isHost: c.isHost, ...this.afkMeta(c) }, state });
     }
     this.aoaSyncAll();
+  }
+
+  // HOUSE BANK (JS47): once per finished round, report tokens staked by real players and tokens paid back to them.
+  // House banker (or a House Player banking): real players' hands. A real player banking: the House Players' net counts as the house.
+  hbSeenRound = -1;
+  hbReport() {
+    const t: any = this.table;
+    if (t.phase !== "showdown" || !t.summary || this.hbSeenRound === t.roundNo) return;
+    this.hbSeenRound = t.roundNo;
+    const banker = t.bankerSeat >= 0 ? t.seats[t.bankerSeat] : null;
+    const playerBanker = !!(banker && !banker.isBot);
+    let staked = 0, payout = 0, hands = 0;
+    for (const o of t.summary.outcomes || []) {
+      const p = t.seats[o.seat];
+      if (!p) continue;
+      const net = Math.round(Number(o.net) || 0), pay = Math.round(Number(o.payout) || 0);
+      const stake = Math.max(0, pay - net);
+      if (!playerBanker) {
+        if (p.isBot) continue; // House Players against the house: stays inside the house
+        staked += stake; payout += pay; hands++;
+      } else {
+        if (!p.isBot) continue;
+        // House Players' net is the house result: report it as staked / paid so staked - paid = House Players' net.
+        if (net >= 0) { staked += net; } else { payout += -net; }
+        hands++;
+      }
+    }
+    if (hands > 0) aoaHouseReport("pontoon", this.code, staked, payout);
   }
 
   broadcastAll(msg: unknown) {
