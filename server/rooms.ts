@@ -832,6 +832,11 @@ class Room {
       this.scheduleNext();
     }
     if (this.clients.size === 0) {
+      // Connection resilience (item 9, JS47): keep an empty TV room for 10 minutes so the TV can reconnect to it.
+      if (this.mode === "tv") {
+        setTimeout(() => { if (this.clients.size === 0) { this.clearTimers(); rooms.delete(this.code); } }, 10 * 60 * 1000).unref();
+        return;
+      }
       this.clearTimers();
       rooms.delete(this.code);
     }
@@ -874,6 +879,21 @@ export function attach(ws: WebSocket) {
         return;
       }
       if (mode === "tv") {
+        // Connection resilience + ?room= (items 9/7, JS47): a TV that reconnects, or opens /tv?room=CODE, goes back to that same room.
+        const wantTv = String(msg.room || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+        const back = wantTv ? rooms.get(wantTv) : undefined;
+        if (wantTv && !back && msg.watch === true) {
+          send(client, { t: "error", fatal: true, error: "Room " + wantTv + " not found. It may have closed." });
+          return;
+        }
+        if (back) {
+          client.room = back;
+          client.role = "tv";
+          client.name = "TV Host";
+          back.clients.add(client);
+          back.broadcast();
+          return;
+        }
         const room = new Room(newCode(), "tv");
         rooms.set(room.code, room);
         client.room = room;

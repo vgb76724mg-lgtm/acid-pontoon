@@ -46,6 +46,20 @@ if (typeof window !== "undefined") {
   window.addEventListener("keydown", kick);
 }
 
+
+// TV resume (items 9/7, JS47): remember this TV's room so a reconnect returns to it; /tv?room=CODE opens that room.
+function tvResume(): { room?: string; watch?: boolean } {
+  try {
+    const q = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+    if (q) return { room: q, watch: true };
+    const saved = sessionStorage.getItem("ap_tv_room") || "";
+    return saved ? { room: saved } : {};
+  } catch { return {}; }
+}
+function tvRemember(code: string) {
+  try { if (location.pathname === "/tv" && code) sessionStorage.setItem("ap_tv_room", code); } catch { /* */ }
+}
+
 export type Hello =
   | { mode: "solo"; name: string; pubBots?: boolean }
   | { mode: "tv" }
@@ -93,7 +107,7 @@ export function usePontoon(hello: Hello | null) {
       ws.onopen = () => {
         lastRx.current = Date.now();
         setConnected(true);
-        ws.send(JSON.stringify({ t: "hello", ...hello }));
+        ws.send(JSON.stringify({ t: "hello", ...hello, ...(hello.mode === "tv" ? tvResume() : {}) }));
       };
       ws.onmessage = (ev) => {
         lastRx.current = Date.now();
@@ -106,7 +120,7 @@ export function usePontoon(hello: Hello | null) {
           const before = prevRef.current;
           prevRef.current = m.state;
           setState(m.state);
-          setRoom(m.room);
+          setRoom(m.room); if (m.room && m.room.code) tvRemember(m.room.code);
           if (m.state && (m.state.phase === "showdown" || m.state.phase === "waiting")) setPubBanter({});
           try { diffSounds(before, m.state); } catch (e) { console.warn("sound cue skipped", e); }
           try { sprinkleOnState(before, m.state); } catch { /* voice sprinkle is optional */ }
