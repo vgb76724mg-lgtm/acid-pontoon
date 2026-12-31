@@ -38,7 +38,14 @@ export function statusText(s: TableState): string {
 
 export default function PlayApp() {
   useEffect(() => aoa.attach(), []); // subtle fairground bed (off by default, single instance)
-  const [name, setName] = useState(savedName() || "Player 1");
+  const [name, setName] = useState(savedName() || "");
+  useEffect(() => {
+    const sync = () => { const sn = savedName(); if (sn) setName(sn); };
+    window.addEventListener("aoa-profile-change", sync);
+    window.addEventListener("aoa-welcome-done", sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener("aoa-profile-change", sync); window.removeEventListener("aoa-welcome-done", sync); window.removeEventListener("storage", sync); };
+  }, []);
   // OLL-352: direct-to-table friend invite — /play?room=CODE&invite=1 drops the friend straight into that live table.
   const inviteParams = new URLSearchParams(location.search);
   const inviteRoom = (inviteParams.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
