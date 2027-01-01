@@ -1,7 +1,7 @@
 // Acid Pontoon — rooms, sockets, bot scheduling, emoji pop-ups & profile pics. FREE PLAY-MONEY ONLY.
 import type { WebSocket } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
-import { aoaLinkFrom, aoaOpen, aoaSync, aoaClose, aoaBeat, aoaTopup, AOA_TABLE_SYNC_MS, AOA_TABLE_BEAT_MS } from "./aoaTableWallet.js";
+import { aoaLinkFrom, aoaOpen, aoaSync, aoaClose, aoaBeat, aoaTopup, aoaAdjust, AOA_TABLE_SYNC_MS, AOA_TABLE_BEAT_MS } from "./aoaTableWallet.js";
 import { aoaHouseReport } from "./aoaHouseBank.js"; // House Bank reporter (JS47)
 import { PontoonTable, newPlayer, MAX_SEATS, STACK_PRESETS, ActionType } from "./pontoon/engine.js";
 import { HIGH_ROLLERS, decideBotStake, decideBotAction, pickBankerQuip } from "./pontoon/bots.js";
@@ -783,7 +783,7 @@ class Room {
       void aoaTopup(link).then((add) => {
         const p = this.table.seats[seat];
         if (add > 0 && p) { p.stack += add; p.busted = false; }
-        else send(c, { t: "error", error: "No chips left in your wallet." });
+        else send(c, { t: "error", error: "Fresh fun chips are on their way." });
         this.broadcast();
         if (add > 0 && this.table.phase === "waiting" && this.table.canStartRound()) this.startRound();
       });
