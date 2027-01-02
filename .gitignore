@@ -3,3 +3,6 @@ dist/
 server-dist/
 verify/tmp/
 *.log
+
+verify/e2e_*.png
+verify/e2e_results.json
